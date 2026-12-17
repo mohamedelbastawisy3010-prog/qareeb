@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#ff5f6d"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ff2d6"/><stop offset="1" stop-color="#1fb5d9"/></linearGradient>
+    <linearGradient id="t" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ff8a65"/><stop offset="1" stop-color="#3fd9d4"/></linearGradient>
+  </defs>
+  <rect width="900" height="360" rx="40" fill="#120d33"/>
+  <g transform="translate(722 180) scale(.78)">
+    <circle cx="-56" cy="0" r="110" fill="url(#a)"/>
+    <circle cx="56" cy="0" r="110" fill="url(#b)"/>
+    <path d="M0 -94.7A110 110 0 0 1 0 94.7A110 110 0 0 1 0 -94.7Z" fill="#fff"/>
+  </g>
+  <text x="565" y="188" text-anchor="start" font-family="Cairo, Tajawal, 'Segoe UI', Tahoma, sans-serif" font-weight="800" font-size="150" fill="#fff" direction="rtl">قريب</text>
+  <text x="565" y="262" text-anchor="start" font-family="Cairo, Tajawal, 'Segoe UI', Tahoma, sans-serif" font-weight="600" font-size="44" fill="url(#t)" direction="rtl">يقرّب البعيد</text>
+</svg>
