@@ -27,6 +27,12 @@ const Media = (() => {
   const get = id => tx('readonly', s => s.get(id));
   const del = id => tx('readwrite', s => s.delete(id));
   const clear = () => tx('readwrite', s => s.clear());
+  /** كل الملفات [[المعرّف, البيانات]] (للنسخة الاحتياطية) */
+  async function entries() {
+    const keys = await tx('readonly', s => s.getAllKeys());
+    const vals = await tx('readonly', s => s.getAll());
+    return keys.map((k, i) => [k, vals[i]]);
+  }
 
   // روابط جاهزة للعرض (نحوّل dataURL إلى blob مرة وحدة)
   const urls = new Map();
@@ -101,5 +107,5 @@ const Media = (() => {
   const recording = () => !!rec;
   const supportsRec = () => !!(window.MediaRecorder && navigator.mediaDevices);
 
-  return { put, get, del, clear, url, compress, avatar, pickFile, startRec, stopRec, recording, supportsRec };
+  return { put, get, del, clear, entries, url, compress, avatar, pickFile, startRec, stopRec, recording, supportsRec };
 })();

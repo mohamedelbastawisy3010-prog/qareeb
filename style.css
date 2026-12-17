@@ -369,6 +369,87 @@ svg{width:22px;height:22px;fill:currentColor}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s var(--ease)}
 .viewer .icon-btn{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;background:#fff2;font-size:18px}
 
+/* ---------- المجموعات ---------- */
+.avatar.grp{position:relative}
+.avatar.grp::after{content:"👥";position:absolute;bottom:-2px;left:-2px;font-size:13px;background:var(--bg);border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
+.msg .sender{display:block;font-size:12px;margin-bottom:2px}
+.pick-list{max-height:50vh;overflow-y:auto;margin:6px -6px 0;touch-action:pan-y}
+.pick{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:14px;cursor:pointer}
+.pick:active{background:var(--card)}
+.pick input{display:none}
+.pick span{flex:1}
+.pick>i{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);transition:all .2s var(--spring)}
+.pick input:checked~i{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 4px var(--bg2)}
+.members{margin:8px 0;max-height:34vh;overflow-y:auto}
+.member{display:flex;align-items:center;gap:10px;padding:8px 4px;border-radius:12px}
+.member:active{background:var(--card)}
+.member span{flex:1}
+.member em{font-style:normal;font-size:11px;color:var(--teal);border:1px solid var(--teal);border-radius:8px;padding:0 6px}
+.about .free{color:var(--green);margin-top:4px}
+
+/* ---------- الحالات (ستوري) ---------- */
+.story-row{display:flex;gap:12px;overflow-x:auto;padding:4px 14px 10px;scrollbar-width:none;touch-action:pan-x}
+.story-row::-webkit-scrollbar{display:none}
+.st{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;flex:none;animation:itemIn .4s var(--ease) both}
+.st small{font-size:11px;color:var(--muted);max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-av{position:relative;width:60px;height:60px;border-radius:50%;padding:3px;background:var(--line);display:grid;place-items:center}
+.st.ring .st-av{background:conic-gradient(var(--coral),var(--pink),var(--teal),var(--coral))}
+.st.seen .st-av{background:var(--line)}
+.st-av .avatar{width:54px;height:54px;font-size:20px;border:2.5px solid var(--bg)}
+.st-plus{position:absolute;bottom:-2px;left:-2px;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:16px;line-height:20px;border:2px solid var(--bg)}
+.story-view{position:fixed;inset:0;z-index:55;background:#000;display:flex;flex-direction:column;animation:callIn .3s var(--ease) both;touch-action:none;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);transition:transform .25s var(--ease)}
+.story-view.out{animation:fadeOut .25s both}
+.sv-bars{display:flex;gap:4px;padding:10px 10px 6px;z-index:2}
+.sv-bars i{flex:1;height:3px;border-radius:2px;background:#ffffff44;overflow:hidden;direction:ltr}
+.sv-bars i b{display:block;height:100%;width:0;background:#fff}
+.sv-bars i.done b{width:100%!important}
+.sv-head{display:flex;align-items:center;gap:10px;padding:4px 12px;z-index:2}
+.sv-head div{flex:1}
+.sv-head b{display:block}
+.sv-head small{color:#fffb;font-size:12px}
+.sv-head .icon-btn{color:#fff}
+.sv-body{flex:1;margin:8px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.sv-body img{max-width:100%;max-height:100%;object-fit:contain}
+.sv-text{font-size:28px;font-weight:800;text-align:center;padding:30px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.sv-cap{position:absolute;bottom:16px;left:16px;right:16px;margin:0;text-align:center;background:#0008;padding:8px 14px;border-radius:14px}
+.sv-foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:8px 12px 14px;position:relative}
+.sv-btn{background:#ffffff22;border-radius:18px;padding:8px 16px;font-size:14px}
+.sv-list{width:100%;max-height:30vh;overflow-y:auto;background:#ffffff14;border-radius:14px;padding:6px 12px}
+.sv-list div{display:flex;justify-content:space-between;padding:6px 0;font-size:14px}
+.sv-list small{color:#fff9}
+.st-prev{border-radius:18px;overflow:hidden;margin:4px 0 4px;max-height:42vh;display:flex;justify-content:center;background:#000}
+.st-prev img{max-width:100%;max-height:42vh;object-fit:contain}
+.st-prev.text{min-height:220px;align-items:center}
+.st-prev textarea{width:100%;min-height:200px;background:none;border:0;outline:none;resize:none;color:#fff;font:inherit;font-size:24px;font-weight:800;text-align:center;padding:24px}
+.st-prev textarea::placeholder{color:#fff9}
+.swatches{display:flex;gap:10px;justify-content:center;margin:12px 0 4px}
+.swatches button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;transition:transform .2s var(--spring)}
+.swatches button.on{border-color:#fff;transform:scale(1.15)}
+
+/* ---------- قفل التطبيق ---------- */
+.lock{position:fixed;inset:0;z-index:58;background:var(--bg);display:flex;align-items:center;justify-content:center;animation:fade .25s both;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.lock.out{animation:lockOut .3s var(--ease) both}
+@keyframes lockOut{to{opacity:0;transform:scale(1.08)}}
+.lock-in{position:relative;z-index:1;text-align:center;width:min(320px,86vw)}
+.lock h2{margin:18px 0 2px;font-size:24px}
+.lock .dots{display:flex;justify-content:center;gap:18px;margin:22px 0 26px}
+.lock .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);transition:all .2s var(--spring)}
+.lock .dots i.on{background:var(--coral);border-color:var(--coral);transform:scale(1.15)}
+.lock .dots.shake{animation:shake .4s}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;justify-items:center}
+.pad button{width:72px;height:72px;border-radius:50%;background:#ffffff12;font-size:28px;font-weight:600;transition:transform .12s,background .12s}
+.pad button:active{transform:scale(.9);background:#ffffff30}
+.lk-link{margin-top:22px;color:var(--muted);font-size:14px;text-decoration:underline}
+
+/* ترتيب الطبقات: القفل فوق كل شي إلا المكالمات وشاشة البداية */
+#incoming,#call{z-index:60}
+#splash{z-index:65}
+.viewer{z-index:56}
+.toast{z-index:70}
+.updating{z-index:72}
+
 /* ---------- التحديثات ---------- */
 .upd-bar{display:flex;align-items:center;gap:10px;margin:2px 14px 8px;padding:11px 14px;border-radius:16px;text-align:right;
   background:linear-gradient(120deg,#ff8a5c33,#35d8d033);border:1px solid #ff8a5c66;animation:updIn .6s var(--spring) both}

@@ -1,7 +1,7 @@
 /* قريب — يخلي التطبيق يفتح بسرعة ويتثبت على الشاشة الرئيسية.
  * الشبكة أولاً (عشان أي تحديث يوصل على طول)، والنسخة المحفوظة إذا ما فيه نت. */
-const CACHE = 'qareeb-v3';
-const SHELL = ['./', './index.html', './style.css', './sounds.js', './ui.js', './app.js', './icon.svg', './icon-180.png', './icon-192.png', './manifest.json', './version.json'];
+const CACHE = 'qareeb-v4';
+const SHELL = ['./', './index.html', './style.css', './sounds.js', './ui.js', './app.js', './countries.js', './media.js', './stories.js', './lock.js', './icon.svg', './icon-180.png', './icon-192.png', './manifest.json', './version.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

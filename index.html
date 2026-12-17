@@ -62,6 +62,7 @@
   </header>
   <button id="updBar" class="upd-bar rp hidden"><span class="spark">✨</span><span id="updText"></span><b>حدّث</b></button>
   <div class="search"><svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.6 10.8l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg><input id="search" placeholder="دوّر على صديق…"></div>
+  <div id="storyRow" class="story-row"></div>
   <nav class="tabs">
     <button data-tab="0" class="tab active">الدردشات <span id="unreadAll" class="pill hidden"></span></button>
     <button data-tab="1" class="tab">المكالمات <span id="missedAll" class="pill red hidden"></span></button>
@@ -86,9 +87,9 @@
     <button id="chatVideo" class="icon-btn rp" aria-label="مكالمة فيديو"><svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v10c0 .6.4 1 1 1h12c.6 0 1-.4 1-1v-3.5l4 4v-11z"/></svg></button>
   </header>
   <div id="msgs" class="msgs"></div>
-  <div id="blockedBar" class="blocked-bar hidden">حظرت هذا الشخص · <button id="unblockBtn" type="button">إلغاء الحظر</button></div>
+  <div id="blockedBar" class="blocked-bar hidden"><span id="blockedText">حظرت هذا الشخص ·</span> <button id="unblockBtn" type="button">إلغاء الحظر</button></div>
   <div id="replyBar" class="reply-bar hidden"><div><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" class="icon-btn" type="button" aria-label="إلغاء الرد">✕</button></div>
-  <div id="recBar" class="rec-bar hidden"><i class="rec-dot"></i><span id="recTime">0:00</span><span class="rec-hint">‹ اسحب للإلغاء</span></div>
+  <div id="recBar" class="rec-bar hidden"><i class="rec-dot"></i><span id="recTime">0:00</span><span class="rec-hint">اسحب يمين للإلغاء →</span></div>
   <form id="msgForm" class="composer">
     <button id="attachBtn" class="icon-btn rp" type="button" aria-label="صورة"><svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z"/></svg></button>
     <input id="msgInput" placeholder="اكتب رسالة…" autocomplete="off">
@@ -158,5 +159,8 @@
 <script src="sounds.js"></script>
 <script src="ui.js"></script>
 <script src="app.js"></script>
+<script src="stories.js"></script>
+<script src="lock.js"></script>
+<script>Lock.init(); boot();</script>
 </body>
 </html>
