@@ -99,13 +99,27 @@ const Media = (() => {
         if (cancel) return res(null);
         const blob = new Blob(r.chunks, { type: r.type });
         const data = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
-        res({ data, dur: Math.round((Date.now() - r.t0) / 1000) });
+        res({ data, dur: Math.round((Date.now() - r.t0) / 1000), wave: await waveOf(blob) });
       };
       try { r.mr.stop(); } catch { res(null); }
     });
   }
+  /** موجة الصوت الحقيقية: 28 عمود من قوة الصوت في كل جزء من التسجيل */
+  async function waveOf(blob, n = 28) {
+    try {
+      const c = Sfx.context(); if (!c) return null;
+      const buf = await c.decodeAudioData(await blob.arrayBuffer());
+      const d = buf.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
+      for (let i = 0; i < n; i++) {
+        let s = 0; for (let j = i * step; j < (i + 1) * step && j < d.length; j++) s += d[j] * d[j];
+        out.push(Math.sqrt(s / step));
+      }
+      const max = Math.max(...out) || 1;
+      return out.map(v => Math.round(12 + 88 * Math.pow(v / max, 0.7)));
+    } catch { return null; }
+  }
   const recording = () => !!rec;
   const supportsRec = () => !!(window.MediaRecorder && navigator.mediaDevices);
 
-  return { put, get, del, clear, entries, url, compress, avatar, pickFile, startRec, stopRec, recording, supportsRec };
+  return { waveOf, put, get, del, clear, entries, url, compress, avatar, pickFile, startRec, stopRec, recording, supportsRec };
 })();

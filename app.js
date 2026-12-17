@@ -16,7 +16,7 @@ const ICE_SERVERS = [
 ];
 const RING_TIMEOUT = 45000;
 // نسخة هذا الكود — لازم تطابق qareeb/version.json (build.ps1 يتأكد)
-const APP_CODE = 5, VERSION = '2.2';
+const APP_CODE = 6, VERSION = '2.3';
 // موقع التطبيق: منه نعرف إذا فيه نسخة جديدة، ومنه ينزل ملف الأندرويد
 const SITE = 'https://mohamedelbastawisy3010-prog.github.io/qareeb/';
 const QS = new URLSearchParams(location.search);
@@ -34,7 +34,25 @@ let me = store.get('me', null);              // {name, num, cc, user, bio, photo
 let contacts = store.get('contacts', {});    // num -> {name, num, user, bio, photo, unread, last, lastTs, lastMine, lastSeen, blocked, muted}
 let calls = store.get('calls', []);
 let groups = store.get('groups', {});        // gid -> {id, name, members[], admin, names{}, unread, last, lastTs, lastMine, lastSt, left, muted}
-let settings = Object.assign({ sound: true, vibe: true, notify: false, theme: 'dark', fs: 1 }, store.get('settings', {}));
+let settings = Object.assign({ sound: true, vibe: true, notify: false, theme: 'dark', fs: 1, nr: true, chatBg: 'naqsh' }, store.get('settings', {}));
+// ---------- خلفيات الدردشة بنقوش عُمانية (مرسومة بالكود) ----------
+const CHAT_BGS = {
+  none: null,
+  naqsh: c => `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72'><g fill='none' stroke='${c}' stroke-width='1.3'><path d='M36 12l7 17 17 7-17 7-7 17-7-17-17-7 17-7z'/><path d='M36 22l10 4 4 10-4 10-10 4-10-4-4-10 4-10z'/></g><g fill='${c}'><circle cx='0' cy='0' r='2.5'/><circle cx='72' cy='0' r='2.5'/><circle cx='0' cy='72' r='2.5'/><circle cx='72' cy='72' r='2.5'/></g></svg>`,
+  palm: c => `<svg xmlns='http://www.w3.org/2000/svg' width='110' height='110'><g fill='${c}'><path d='M54 100c2-18 2-36-2-56l4-1c3 20 3 39 1 57z'/><path d='M53 46c-9-11-24-13-35-7 12-2 24 2 33 11zM56 45c4-13 17-20 30-18-11 4-20 11-26 20zM53 43c-13-4-26 2-31 13 8-7 20-10 30-8zM57 44c11-6 25-4 32 5-10-4-21-4-30 0zM55 42c-2-11 4-22 13-27-6 8-8 17-10 27z'/></g></svg>`,
+  fort: c => `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='70'><path fill='${c}' fill-rule='evenodd' d='M0 70V42h8v-8h9v8h8v-8h9v8h8v-8h9v8h8v-8h9v8h8v-8h9v8h7v28zM43 70V57a7 7 0 0 1 14 0v13z'/></svg>`,
+  sea: c => `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='48'><g fill='none' stroke='${c}' stroke-width='1.8' stroke-linecap='round'><path d='M0 16q15-11 30 0t30 0 30 0 30 0'/><path d='M0 38q15-11 30 0t30 0 30 0 30 0'/></g></svg>`,
+};
+const BG_NAMES = { none: 'بدون', naqsh: 'نقوش', palm: 'نخل', fort: 'قلعة', sea: 'بحر' };
+const bgUrl = (k, c) => CHAT_BGS[k] ? `url("data:image/svg+xml,${encodeURIComponent(CHAT_BGS[k](c))}")` : 'none';
+function applyChatBg() {
+  const el = document.getElementById('msgs'); if (!el) return;
+  const light = document.documentElement.dataset.theme === 'light';
+  const k = settings.chatBg in CHAT_BGS ? settings.chatBg : 'none';
+  el.style.backgroundImage = CHAT_BGS[k]
+    ? `${bgUrl(k, light ? 'rgba(122,92,255,0.11)' : 'rgba(255,255,255,0.06)')}, radial-gradient(circle at 80% 10%,#ff7a5c12,transparent 40%), radial-gradient(circle at 10% 90%,#35d8d012,transparent 40%)`
+    : '';
+}
 // ---------- المظهر: داكن / فاتح / تلقائي (فاتح بالنهار وداكن بالليل) وحجم الخط ----------
 function applyTheme() {
   const h = new Date().getHours();
@@ -43,6 +61,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--fs', settings.fs || 1);
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = t === 'light' ? '#f7f5fc' : '#0f0b26';
   if (window.QareebNative && window.QareebNative.setTheme) window.QareebNative.setTheme(t === 'light');
+  applyChatBg();
 }
 applyTheme(); setInterval(applyTheme, 10 * 60000);
 let seenCalls = store.get('seenCalls', 0);
@@ -102,14 +121,28 @@ const IC = {
   trash: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg>',
   share: '<svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2 .8l-7.1-4.2a3 3 0 0 0 0-1.2L16 7.2A3 3 0 1 0 15 5l-7 4.2a3 3 0 1 0 0 4.6l7.1 4.2A3 3 0 1 0 18 16z"/></svg>',
-  chat: '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/><path class="ic2" d="M7 9h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z"/></svg>',
+  // أيقونات قريب بلونين (فيروزي + برتقالي الشعار)
+  image: '<svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v9l4-4 4 4 2-2 4 4V6z"/><circle class="ic2" cx="15.5" cy="9" r="1.8"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5z"/><path class="ic2" d="M8 13h8v1.6H8zm0 3.4h5v1.6H8z"/></svg>',
+  timer: '<svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM9 1h6v2H9z"/><path class="ic2" d="M11 8h2v5.2l3 1.8-1 1.7-4-2.4z"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24"><path d="M14 5l7 7-7 7v-4.1C9 14.9 5.5 16.5 3 20c1-5 4-10 11-11z"/><circle class="ic2" cx="5" cy="6" r="2"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M5 18h14v2H5z"/><path class="ic2" d="M11 4h2v8.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3z"/></svg>',
+  vibe: '<svg viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v14h8V5z"/><path class="ic2" d="M2 8h2v8H2zm18 0h2v8h-2z"/></svg>',
+  theme: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18z"/><path class="ic2" d="M12 3a9 9 0 0 1 0 18z"/></svg>',
+  font: '<svg viewBox="0 0 24 24"><path d="M3 19l5.5-14h2L16 19h-2.2l-1.3-3.6H6.5L5.2 19zm4.2-5.5h4.6L9.5 7.2z"/><path class="ic2" d="M17 11h2V9h1.5v2h2v1.5h-2v2H19v-2h-2z"/></svg>',
+  finger: '<svg viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8v2h2v-2a6 6 0 0 1 12 0v4h2v-4a8 8 0 0 0-8-8z"/><path class="ic2" d="M12 7a4 4 0 0 0-4 4v5c0 2.2 1 3.8 2.5 5l1.2-1.4A4.6 4.6 0 0 1 10 16v-5a2 2 0 0 1 4 0v3h2v-3a4 4 0 0 0-4-4z"/></svg>',
+  noise: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/><path class="ic2" d="M10.2 11h1.2v6h-1.2zm2.4-1.5h1.2v9h-1.2z"/></svg>',
+  wall: '<svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v14h14V5z"/><path class="ic2" d="M12 6.5l1.6 3.9 3.9 1.6-3.9 1.6-1.6 3.9-1.6-3.9-3.9-1.6 3.9-1.6z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M14 2l8 8-2 2-1-1-4 4 .5 4.5-2 2-4.2-4.2L4 22.6 2.6 21.2l4.3-5.3L2.7 11.7l2-2L9.2 10l4-4-1-1z"/></svg>',
+  archive: '<svg viewBox="0 0 24 24"><path d="M3 3h18v5H3zm1 6h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path class="ic2" d="M9 12h6v2H9z"/></svg>',
   reply: '<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>',
   block: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM4 12a8 8 0 0 1 12.9-6.3L5.7 16.9A8 8 0 0 1 4 12zm8 8a8 8 0 0 1-4.9-1.7L18.3 7.1A8 8 0 0 1 12 20z"/></svg>',
   bell: '<svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"/></svg>',
   refresh: '<svg viewBox="0 0 24 24"><path d="M17.7 6.3A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>',
-  group: '<svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0h-1c1.2.9 2 2 2 3.5V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg>',
+  group: '<svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13z"/><path class="ic2" d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2h-1c1.2.9 2 2 2 3.5V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg>',
   story: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8zm1 5h-2v4H7v2h4v4h2v-4h4v-2h-4z"/></svg>',
   exit: '<svg viewBox="0 0 24 24"><path d="M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h8v-2H4z"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM9 8V6a3 3 0 0 1 6 0v2z"/></svg>',
@@ -481,6 +514,7 @@ function onData(num, d) {
     if (e) m.react[num] = e; else delete m.react[num];
     saveMsgs(cid, list); if (openChat === cid) renderMsgs();
     if (e && openChat !== cid && c && !c.muted) UI.toast(nameOf(num) + ' تفاعل ' + e);
+    if (e && openChat === cid) Fx.on(msgEl(d.id), e);
     return;
   }
   // المكالمات الجماعية
@@ -516,6 +550,11 @@ function onData(num, d) {
   }
   // تحكم بالمكالمة
   if (!cur || cur.num !== num) return;
+  if (d.t === 'cam' && !cur.group) {                    // صاحبك شغّل/طفّى الكاميرا
+    $('call').classList.toggle('rv', !!d.on);
+    if (d.on) { pokeControls(); if (!cur.camOn && !cur.video) { UI.toast(nameOf(num) + ' شغّل الكاميرا 🎥 · اضغط 🎥 عشان تشغّل كاميرتك', 3000); $('cUp').classList.add('pulse-btn'); } }
+    return;
+  }
   if (d.t === 'end' || d.t === 'decline' || d.t === 'busy') {
     const why = d.t === 'decline' ? 'رفض المكالمة' : d.t === 'busy' ? 'مشغول في مكالمة ثانية' : '';
     endCall(false, d.t === 'end' ? null : (d.t === 'decline' ? 'declined' : 'busy'));
@@ -534,7 +573,10 @@ async function receiveMsg(num, d, gid) {
   const list = msgsOf(cid);
   if (list.some(x => x.id === d.id)) { ack(d.id); return; }
   const m = { id: String(d.id).slice(0, 40), from: num, ts: Date.now(), kind, text: String(d.text || '').slice(0, 4000) };
-  if (kind === 'voice') m.dur = Math.min(600, +d.dur || 0);
+  if (kind === 'voice') {
+    m.dur = Math.min(600, +d.dur || 0);
+    if (Array.isArray(d.wave) && d.wave.length <= 40 && d.wave.every(v => typeof v === 'number' && v >= 0 && v <= 100)) m.wave = d.wave.map(Math.round);
+  }
   if (d.reply && d.reply.id) m.reply = { id: String(d.reply.id).slice(0, 40), from: String(d.reply.from || ''), p: String(d.reply.p || '').slice(0, 100) };
   if (kind === 'file') { m.fname = String(d.fname || 'ملف').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80); m.fsize = Math.max(0, +d.fsize || 0); m.mime = String(d.mime || 'application/octet-stream').slice(0, 80); }
   if (d.fwd) m.fwd = true;
@@ -549,7 +591,7 @@ async function receiveMsg(num, d, gid) {
   showTyping(cid);
   const c = chatObj(cid), who = gid ? memberName(groups[gid], num) : nameOf(num);
   const title = gid ? `${who} · ${groups[gid].name}` : who;
-  if (openChat === cid && !document.hidden) { Sfx.play('pop'); sendReads(); }
+  if (openChat === cid && !document.hidden) { Sfx.play('pop'); sendReads(); if (m.kind === 'text' && Fx.PARTY.test(m.text)) Fx.confetti(); }
   else {
     c.unread = (c.unread || 0) + 1; saveChat(cid);
     if (!cur && !c.muted && !(contacts[num] && contacts[num].muted)) {
@@ -593,12 +635,13 @@ async function sendMsg(kind, text, media, extra = {}, target = openChat) {
   if (grp) m.pend = grp.members.filter(n => n !== me.num);
   addMsg(num, m); renderLists();
   Sfx.play('send'); UI.haptic(10);
+  if (kind === 'text' && num === openChat && Fx.PARTY.test(m.text)) setTimeout(Fx.confetti, 150);
   stopTypingSignal();
   if (grp) deliverGroup(num, m); else deliver(num, m);
 }
 async function msgPayload(m) {
   const p = { t: 'msg', id: m.id, kind: m.kind, text: m.text, name: me.name, reply: m.reply || null };
-  if (m.kind === 'voice') p.dur = m.dur;
+  if (m.kind === 'voice') { p.dur = m.dur; if (m.wave) p.wave = m.wave; }
   if (m.kind === 'file') Object.assign(p, { fname: m.fname, fsize: m.fsize, mime: m.mime });
   if (m.exp) p.exp = m.exp;
   if (m.fwd) p.fwd = true;
@@ -646,8 +689,10 @@ function deleteMsg(num, id, forAll) {
   if (m.media) Media.del(id).catch(() => { }); m.media = false;
   refreshLast(num); renderMsgs(); renderLists();
 }
+const msgEl = id => $('msgs').querySelector(`.msg[data-id="${CSS.escape(id)}"]`);
 function react(num, id, e) {
   setMsg(num, id, m => { m.react = Object.assign({}, m.react); if (e && m.react.me !== e) m.react.me = e; else delete m.react.me; e = m.react.me || ''; });
+  if (e && openChat === num) Fx.on(msgEl(id), e);
   if (isGroup(num)) broadcastGroup(num, { t: 'react', g: num, id, e }); else sendCtl(num, { t: 'react', id, e });
   Sfx.play('pop'); UI.haptic(15);
 }
@@ -698,7 +743,7 @@ function forwardSheet(m) {
     if (!ids.length) return UI.toast('اختار وين تحوّلها');
     UI.closeSheet();
     const data = m.media ? await Media.get(m.id) : null;
-    for (const id of ids) await sendMsg(m.kind, m.text, data, { fwd: true, dur: m.dur, fname: m.fname, fsize: m.fsize, mime: m.mime }, id);
+    for (const id of ids) await sendMsg(m.kind, m.text, data, { fwd: true, dur: m.dur, wave: m.wave, fname: m.fname, fsize: m.fsize, mime: m.mime }, id);
     UI.toast(`انحوّلت لـ ${ids.length} ✓`);
   };
 }
@@ -767,22 +812,30 @@ function renderLists() {
   const match = c => !q || c.name.toLowerCase().includes(q) || c.num.includes(q) || (c.user || '').includes(q.replace('@', ''));
   const anim = animList; animList = false;
 
-  const arr = [...Object.values(contacts).filter(match),
-    ...Object.values(groups).filter(g => !q || g.name.toLowerCase().includes(q)).map(g => Object.assign({ grp: true }, g))]
-    .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0) || a.name.localeCompare(b.name));
-  $('chatsList').innerHTML = arr.length ? arr.map((c, i) => c.grp ? `
+  const all = [...Object.values(contacts).filter(match),
+    ...Object.values(groups).filter(g => !q || g.name.toLowerCase().includes(q)).map(g => Object.assign({ grp: true }, g))];
+  const archived = all.filter(c => c.archived);
+  if (showArch && !archived.length) showArch = false;
+  const arr = all.filter(c => !q ? (showArch ? c.archived : !c.archived) : true)
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.lastTs || 0) - (a.lastTs || 0) || a.name.localeCompare(b.name));
+  const archUnread = archived.reduce((s, c) => s + (c.unread || 0), 0);
+  const archRow = q ? '' : showArch
+    ? `<div class="item arch-row" data-arch="0"><div class="av-wrap"><div class="avatar arch">${IC.archive}</div></div><div class="info"><b>المؤرشفة</b><small>اضغط ترجع للدردشات</small></div><div class="side">→</div></div>`
+    : archived.length ? `<div class="item arch-row" data-arch="1"><div class="av-wrap"><div class="avatar arch">${IC.archive}</div></div><div class="info"><b>المؤرشفة</b><small>${archived.length} دردشات</small></div><div class="side">${archUnread ? `<span class="pill">${archUnread}</span>` : ''}</div></div>` : '';
+  const pinMark = c => c.pinned ? `<span class="pinned">${IC.pin}</span>` : '';
+  $('chatsList').innerHTML = archRow + (arr.length ? arr.map((c, i) => c.grp ? `
     <div class="item ${anim ? 'enter' : ''}" style="--i:${i}" data-num="${esc(c.id)}">
       <div class="av-wrap"><div class="avatar grp" data-av="${esc(c.name)}"></div></div>
       <div class="info"><b>${esc(c.name)}${c.muted ? ' 🔕' : ''}</b><small>${c.lastMine && c.last ? tickOf(c.lastSt) : ''}${esc(c.last || c.members.length + ' أعضاء')}</small></div>
-      <div class="side">${c.lastTs ? fmtShort(c.lastTs) : ''}${c.unread ? `<span class="pill">${c.unread}</span>` : ''}</div>
+      <div class="side">${c.lastTs ? fmtShort(c.lastTs) : ''}${c.unread ? `<span class="pill">${c.unread}</span>` : pinMark(c)}</div>
     </div>` : `
     <div class="item ${anim ? 'enter' : ''}" style="--i:${i}" data-num="${esc(c.num)}">
       <div class="av-wrap"><div class="avatar" data-av="${esc(c.name)}" data-avn="${esc(c.num)}"></div><i class="online ${isOnline(c.num) ? 'on' : ''}"></i></div>
       <div class="info"><b>${esc(c.name)}${c.muted ? ' 🔕' : ''}${c.blocked ? ' 🚫' : ''}</b><small>${c.lastMine && c.last ? tickOf(c.lastSt) : ''}${esc(c.last || (c.user ? '@' + c.user : 'اضغط عشان تدردش أو تتصل'))}</small></div>
-      <div class="side">${c.lastTs ? fmtShort(c.lastTs) : ''}${c.unread ? `<span class="pill">${c.unread}</span>` : ''}</div>
+      <div class="side">${c.lastTs ? fmtShort(c.lastTs) : ''}${c.unread ? `<span class="pill">${c.unread}</span>` : pinMark(c)}</div>
     </div>`).join('')
-    : q ? `<div class="empty">ما لقينا أحد باسم "${esc(q)}"</div>`
-      : `<div class="empty">${MARK}ما عندك أصدقاء للحين.<br>اضغط <b>＋</b> وأضف صاحبك برقمه أو باسم المستخدم.<br><br>رقمك: <b dir="ltr">${esc(Countries.pretty(me.num))}</b>${me.user ? `<br>اسم المستخدم: <b dir="ltr">@${esc(me.user)}</b>` : ''}</div>`;
+    : archRow ? '' : q ?`<div class="empty">ما لقينا أحد باسم "${esc(q)}"</div>`
+      : `<div class="empty">${MARK}ما عندك أصدقاء للحين.<br>اضغط <b>＋</b> وأضف صاحبك برقمه أو باسم المستخدم.<br><br>رقمك: <b dir="ltr">${esc(Countries.pretty(me.num))}</b>${me.user ? `<br>اسم المستخدم: <b dir="ltr">@${esc(me.user)}</b>` : ''}</div>`);
 
   const lbl = { answered: '', missed: 'فائتة', declined: 'مرفوضة', noanswer: 'ما رد', busy: 'مشغول' };
   const cl = calls.filter(c => chatObj(c.num) && match({ name: chatName(c.num), num: c.num, user: contacts[c.num] && contacts[c.num].user }));
@@ -817,7 +870,7 @@ function setTab(i) {
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => setTab(+t.dataset.tab));
 UI.drag($('pager'), {
   axis: 'x',
-  start: e => !e.target.closest('button'),
+  start: e => !e.target.closest('button') && !e.target.closest('#chatsList .item[data-num]'),
   begin: () => $('pager').classList.add('dragging'),
   move: dx => {
     const w = $('pager').offsetWidth / 2;
@@ -833,13 +886,46 @@ UI.drag($('pager'), {
   },
 });
 $('search').addEventListener('input', () => { animList = true; renderLists(); });
-$('chatsList').addEventListener('click', e => { const it = e.target.closest('.item'); if (it) openChatWith(it.dataset.num); });
+$('chatsList').addEventListener('click', e => {
+  if (Date.now() - swipedAt < 450) return;                      // كان سحب مب ضغطة
+  const it = e.target.closest('.item'); if (!it) return;
+  if (it.dataset.arch) { showArch = it.dataset.arch === '1'; animList = true; Sfx.play('swoosh'); renderLists(); return; }
+  openChatWith(it.dataset.num);
+});
+// ---------- اسحب الدردشة: يمين = تثبيت فوق، يسار = أرشفة ----------
+let swipeItem = null, swipedAt = 0, showArch = false;
+UI.drag($('chatsList'), {
+  axis: 'x',
+  start: e => !!e.target.closest('.item[data-num]'),
+  begin: e => { swipeItem = e.target.closest('.item[data-num]'); swipeItem.classList.add('swiping'); swipeItem.classList.remove('pressed'); },
+  move: dx => {
+    if (!swipeItem) return;
+    const x = Math.max(-120, Math.min(120, dx)), o = chatObj(swipeItem.dataset.num);
+    swipeItem.style.setProperty('--sx', x + 'px');
+    swipeItem.dataset.act = x > 0 ? 'pin' : 'arch';
+    swipeItem.dataset.lbl = x > 0 ? (o && o.pinned ? 'إلغاء التثبيت' : '📌 تثبيت') : (o && o.archived ? 'إرجاع' : '📦 أرشفة');
+    if (Math.abs(dx) > 80 && !swipeItem.dataset.armed) { swipeItem.dataset.armed = 1; UI.haptic(12); }
+    if (Math.abs(dx) <= 80) delete swipeItem.dataset.armed;
+  },
+  end: dx => {
+    const it = swipeItem; swipeItem = null; swipedAt = Date.now(); if (!it) return;
+    it.classList.remove('swiping'); it.style.setProperty('--sx', '0px'); delete it.dataset.armed;
+    if (Math.abs(dx) <= 80) return;
+    const id = it.dataset.num, o = chatObj(id); if (!o) return;
+    if (dx > 0) { o.pinned = !o.pinned; UI.toast(o.pinned ? '📌 انثبتت فوق' : 'انلغى التثبيت', 1300); }
+    else { o.archived = !o.archived; UI.toast(o.archived ? '📦 انأرشفت' : 'رجعت للدردشات', 1300); }
+    saveChat(id); Sfx.play('swoosh'); setTimeout(renderLists, 220);
+  },
+});
 $('callsList').addEventListener('click', e => {
   const it = e.target.closest('.item'); if (!it) return;
   const cb = e.target.closest('.cb');
   if (cb) startCall(it.dataset.num, cb.dataset.call === 'video'); else openChatWith(it.dataset.num);
 });
-UI.longPress($('chatsList'), '.item', it => isGroup(it.dataset.num) ? openGroupInfo(it.dataset.num) : contactMenu(it.dataset.num));
+UI.longPress($('chatsList'), '.item', it => {
+  if (swipeItem || Date.now() - swipedAt < 700 || !it.dataset.num) return;   // كان يسحب، مب ضغطة مطوّلة
+  isGroup(it.dataset.num) ? openGroupInfo(it.dataset.num) : contactMenu(it.dataset.num);
+});
 UI.longPress($('callsList'), '.item', it => contactMenu(it.dataset.num));
 
 function contactMenu(num) {
@@ -918,7 +1004,7 @@ function openProfile(num) {
     <div class="menu">
       <button data-a="rename">${IC.edit} تغيير الاسم</button>
       <button data-a="mute">${IC.bell} ${c.muted ? 'إلغاء كتم الإشعارات' : 'كتم الإشعارات'}</button>
-      <button data-a="ttl">⏱ الرسايل اللي تختفي: ${TTLS[c.ttl || 0]}</button>
+      <button data-a="ttl">${IC.timer} الرسايل اللي تختفي: ${TTLS[c.ttl || 0]}</button>
       <button data-a="block" class="danger">${IC.block} ${c.blocked ? 'إلغاء الحظر' : 'حظر'}</button>
       <button data-a="clear" class="danger">${IC.trash} مسح الدردشة</button>
     </div></div>`);
@@ -1078,7 +1164,7 @@ function openGroupInfo(gid) {
     <div class="menu">
       ${admin ? `<button data-a="add">${IC.group} إضافة أعضاء</button><button data-a="rename">${IC.edit} تغيير اسم المجموعة</button>` : ''}
       <button data-a="mute">${IC.bell} ${g.muted ? 'إلغاء الكتم' : 'كتم الإشعارات'}</button>
-      ${g.left ? '' : `<button data-a="ttl">⏱ الرسايل اللي تختفي: ${TTLS[g.ttl || 0]}</button>`}
+      ${g.left ? '' : `<button data-a="ttl">${IC.timer} الرسايل اللي تختفي: ${TTLS[g.ttl || 0]}</button>`}
       <button data-a="clear" class="danger">${IC.trash} مسح الرسايل</button>
       ${g.left ? `<button data-a="delete" class="danger">${IC.trash} حذف المجموعة</button>` : `<button data-a="leave" class="danger">${IC.exit} الخروج من المجموعة</button>`}
     </div>`);
@@ -1168,13 +1254,15 @@ $('btnSettings').onclick = () => {
     <div class="field"><input id="setName" maxlength="30" placeholder=" " value="${esc(me.name)}"><label>اسمك</label></div>
     <div class="field user-field"><input id="setUser" maxlength="20" placeholder=" " dir="ltr" autocapitalize="off" value="${esc(me.user || '')}"><label>اسم المستخدم</label><i>@</i></div>
     <div class="field"><input id="setBio" maxlength="120" placeholder=" " value="${esc(me.bio || '')}"><label>نبذة عنك (حالة)</label></div>
-    <div class="switch-row"><span>🔔 الأصوات</span><button class="switch ${settings.sound ? 'on' : ''}" data-k="sound" aria-label="الأصوات"></button></div>
-    <div class="switch-row"><span>📳 الاهتزاز</span><button class="switch ${settings.vibe ? 'on' : ''}" data-k="vibe" aria-label="الاهتزاز"></button></div>
-    <div class="seg-row"><span>🎨 المظهر</span><div class="seg" data-s="theme">${[['dark', 'داكن'], ['light', 'فاتح'], ['auto', 'تلقائي']].map(([v, l]) => `<button data-v="${v}" class="${settings.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="seg-row"><span>🔤 حجم الخط</span><div class="seg" data-s="fs">${[[0.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'أكبر']].map(([v, l]) => `<button data-v="${v}" class="${+settings.fs === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    ${!native && 'Notification' in window ? `<div class="switch-row"><span>💬 إشعارات الرسايل</span><button class="switch ${settings.notify && Notification.permission === 'granted' ? 'on' : ''}" data-k="notify" aria-label="الإشعارات"></button></div>` : ''}
-    <div class="switch-row"><span>🔒 قفل التطبيق برمز</span><button class="switch ${Lock.enabled() ? 'on' : ''}" id="lockSw" aria-label="قفل التطبيق"></button></div>
-    ${Lock.bioAvailable() ? `<div class="switch-row ${Lock.enabled() ? '' : 'hidden'}" id="bioRow"><span>👆 الفتح بالبصمة</span><button class="switch ${Lock.bioOn() ? 'on' : ''}" id="bioSw" aria-label="البصمة"></button></div>` : ''}
+    <div class="switch-row"><span>${IC.bell} الأصوات</span><button class="switch ${settings.sound ? 'on' : ''}" data-k="sound" aria-label="الأصوات"></button></div>
+    <div class="switch-row"><span>${IC.vibe} الاهتزاز</span><button class="switch ${settings.vibe ? 'on' : ''}" data-k="vibe" aria-label="الاهتزاز"></button></div>
+    <div class="switch-row"><span>${IC.noise} عزل الضوضاء في المكالمات</span><button class="switch ${settings.nr ? 'on' : ''}" data-k="nr" aria-label="عزل الضوضاء"></button></div>
+    <div class="seg-row"><span>${IC.theme} المظهر</span><div class="seg" data-s="theme">${[['dark', 'داكن'], ['light', 'فاتح'], ['auto', 'تلقائي']].map(([v, l]) => `<button data-v="${v}" class="${settings.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="seg-row"><span>${IC.wall} خلفية الدردشة</span><div class="bgpick">${Object.keys(CHAT_BGS).map(k => `<button data-bg="${k}" class="${settings.chatBg === k ? 'on' : ''}" title="${BG_NAMES[k]}" aria-label="${BG_NAMES[k]}" style="background-image:${bgUrl(k, 'rgba(255,138,92,0.65)').replace(/"/g, '&quot;')}">${k === 'none' ? '∅' : ''}</button>`).join('')}</div></div>
+    <div class="seg-row"><span>${IC.font} حجم الخط</span><div class="seg" data-s="fs">${[[0.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'أكبر']].map(([v, l]) => `<button data-v="${v}" class="${+settings.fs === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    ${!native && 'Notification' in window ? `<div class="switch-row"><span>${IC.chat} إشعارات الرسايل</span><button class="switch ${settings.notify && Notification.permission === 'granted' ? 'on' : ''}" data-k="notify" aria-label="الإشعارات"></button></div>` : ''}
+    <div class="switch-row"><span>${IC.lock} قفل التطبيق برمز</span><button class="switch ${Lock.enabled() ? 'on' : ''}" id="lockSw" aria-label="قفل التطبيق"></button></div>
+    ${Lock.bioAvailable() ? `<div class="switch-row ${Lock.enabled() ? '' : 'hidden'}" id="bioRow"><span>${IC.finger} الفتح بالبصمة</span><button class="switch ${Lock.bioOn() ? 'on' : ''}" id="bioSw" aria-label="البصمة"></button></div>` : ''}
     <div class="menu">
       <button id="setBackup">${IC.save} حفظ نسخة احتياطية</button>
       <button id="setRestore">${IC.restore} استرجاع نسخة احتياطية</button>
@@ -1190,6 +1278,12 @@ $('btnSettings').onclick = () => {
     sg.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x));
     applyTheme(); Sfx.play('toggle'); UI.haptic(10);
   });
+  b.querySelector('.bgpick').onclick = e => {
+    const x = e.target.closest('[data-bg]'); if (!x) return;
+    settings.chatBg = x.dataset.bg; store.set('settings', settings); applyChatBg();
+    b.querySelectorAll('.bgpick button').forEach(y => y.classList.toggle('on', y === x));
+    Sfx.play('toggle'); UI.haptic(10); UI.toast('خلفية: ' + BG_NAMES[x.dataset.bg], 1200);
+  };
   b.querySelector('#setBackup').onclick = () => { UI.closeSheet(); setTimeout(makeBackup, 250); };
   b.querySelector('#setRestore').onclick = () => { UI.closeSheet(); setTimeout(restoreBackup, 250); };
   b.querySelector('#lockSw').onclick = () => { UI.closeSheet(); setTimeout(() => Lock.toggle(), 250); };
@@ -1319,7 +1413,7 @@ function msgBody(m) {
   if (m.kind === 'image') return q + `<img class="photo" data-media="${esc(m.id)}" alt="صورة">` + (m.text ? esc(m.text) : '');
   if (m.fwd) q = '<span class="fwd">↪️ محوّلة</span>' + q;
   if (m.kind === 'voice') return q + `<div class="voice" data-media="${esc(m.id)}"><button class="play" type="button" aria-label="تشغيل">${IC.play}</button>
-      <div class="bars">${hashBars(m.id).map(h => `<i style="height:${Math.round(h)}%"></i>`).join('')}</div><small>${fmtSec(m.dur || 0)}</small></div>`;
+      <div class="bars">${(m.wave || hashBars(m.id)).map(h => `<i style="height:${Math.round(h)}%"></i>`).join('')}</div><small>${fmtSec(m.dur || 0)}</small><button class="spd" type="button" aria-label="السرعة">${voiceRate}×</button></div>`;
   if (m.kind === 'file') {
     const ext = ((m.fname || '').split('.').pop() || '').slice(0, 5).toUpperCase();
     return q + `<div class="file" data-file="${esc(m.id)}"><span class="ficon">${FICON[ext] || '📄'}<em>${esc(ext)}</em></span><div><b>${esc(m.fname || 'ملف')}</b><small>${fmtSize(m.fsize || 0)}</small></div><button class="dl" type="button" aria-label="حفظ">⬇</button></div>`;
@@ -1364,7 +1458,7 @@ async function hydrateMedia(box) {
 }
 
 // ---------- تشغيل الرسايل الصوتية ----------
-const player = new Audio(); let playingEl = null;
+const player = new Audio(); let playingEl = null, voiceRate = 1;
 player.addEventListener('timeupdate', () => {
   if (!playingEl || !player.duration || !isFinite(player.duration)) return;
   const p = player.currentTime / player.duration, bars = playingEl.querySelectorAll('.bars i');
@@ -1383,7 +1477,7 @@ async function toggleVoice(el) {
   if (playingEl === el && player.paused && player.src) { player.play(); el.querySelector('.play').innerHTML = IC.pause; return; }
   stopVoice();
   const u = await Media.url(el.dataset.media); if (!u) return UI.toast('الملف مب موجود');
-  playingEl = el; player.src = u;
+  playingEl = el; player.src = u; player.playbackRate = voiceRate;
   try { await player.play(); el.querySelector('.play').innerHTML = IC.pause; }
   catch { UI.toast('ما قدرنا نشغّل الرسالة'); stopVoice(); }
 }
@@ -1391,6 +1485,11 @@ async function toggleVoice(el) {
 // ---------- الضغط على الرسايل ----------
 let lastTapMsg = { id: null, t: 0 };
 $('msgs').addEventListener('click', e => {
+  const spd = e.target.closest('.voice .spd');
+  if (spd) {                                              // سرعة الرسايل الصوتية: 1× ← 1.5× ← 2×
+    voiceRate = voiceRate === 1 ? 1.5 : voiceRate === 1.5 ? 2 : 1; player.playbackRate = voiceRate;
+    $('msgs').querySelectorAll('.voice .spd').forEach(b => b.textContent = voiceRate + '×'); Sfx.play('tap'); return;
+  }
   const play = e.target.closest('.voice .play'); if (play) { toggleVoice(play.closest('.voice')); return; }
   const link = e.target.closest('.msg a[href]');
   if (link) { if (native && native.openUrl) { e.preventDefault(); native.openUrl(link.href); } return; }
@@ -1415,10 +1514,10 @@ UI.longPress($('msgs'), '.msg[data-id]', el => {
   const emojis = ['❤️', '😂', '😮', '😢', '🙏', '👍'];
   const b = UI.openSheet(`${m.deleted ? '' : `<div class="emoji-row">${emojis.map(x => `<button data-e="${x}" class="${my === x ? 'on' : ''}">${x}</button>`).join('')}</div>`}
     <div class="menu">
-      ${m.deleted ? '' : `<button data-a="reply">${IC.reply} رد</button><button data-a="fwd">↪️ تحويل</button>`}
+      ${m.deleted ? '' : `<button data-a="reply">${IC.reply} رد</button><button data-a="fwd">${IC.fwd} تحويل</button>`}
       ${m.kind === 'text' && !m.deleted ? `<button data-a="copy">${IC.copy} نسخ</button>` : ''}
       ${mine && m.kind === 'text' && !m.deleted ? `<button data-a="edit">${IC.edit} تعديل</button>` : ''}
-      ${m.kind === 'file' && m.media ? `<button data-a="save">⬇ حفظ الملف</button>` : ''}
+      ${m.kind === 'file' && m.media ? `<button data-a="save">${IC.dl} حفظ الملف</button>` : ''}
       <button data-a="delme" class="danger">${IC.trash} حذف عندي</button>
       ${mine && !m.deleted ? `<button data-a="delall" class="danger">${IC.trash} حذف عند الكل</button>` : ''}
     </div>`);
@@ -1490,7 +1589,7 @@ $('msgForm').onsubmit = e => {
 };
 $('attachBtn').onclick = () => {
   if (!openChat) return;
-  const b = UI.openSheet(`<div class="menu"><button data-a="img">📷 صورة</button><button data-a="file">📄 ملف (لحد 5 ميجا)</button></div>`);
+  const b = UI.openSheet(`<div class="menu"><button data-a="img">${IC.image} صورة</button><button data-a="file">${IC.file} ملف (لحد 5 ميجا)</button></div>`);
   b.onclick = e => {
     const a = e.target.closest('[data-a]'); if (!a) return; UI.closeSheet();
     setTimeout(async () => {
@@ -1543,7 +1642,7 @@ async function finishRec() {
   resetRecUI();
   if (st.cancel) { Sfx.play('swoosh'); UI.haptic(20); return; }
   if (short || !res) { UI.toast('اضغط مطوّل على المايك وكلّم 🎤'); return; }
-  await sendMsg('voice', '', res.data, { dur: res.dur });
+  await sendMsg('voice', '', res.data, { dur: res.dur, wave: res.wave || undefined });
 }
 function cancelRec() { if (recState) { recState.cancel = true; finishRec(); } }
 function resetRecUI() {
@@ -1584,7 +1683,51 @@ function notify(kind, title, body) {
 }
 
 // ================= الكاميرا والمايك =================
-async function getMedia(video) {
+/** الكاميرا والمايك، مع عزل الضوضاء. oneToOne: نضيف مسار فيديو فاضي عشان نقدر نحوّل لفيديو وسط المكالمة */
+async function getMedia(video, oneToOne) {
+  let s = await rawMedia(video);
+  s = processMic(s);
+  if (oneToOne && !s.getVideoTracks().length) { const b = blankVideo(); if (b) { s.addTrack(b); s._blank = b; } }
+  return s;
+}
+/** مسار فيديو أسود صغير (ما يستهلك نت) يحجز مكان الكاميرا */
+function blankVideo() {
+  try {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 12;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 16, 12);
+    const t = c.captureStream(1).getVideoTracks()[0];
+    return t || null;
+  } catch { return null; }
+}
+/** عزل الضوضاء القوي: فلتر للأصوات الواطية (مكيف، سيارة) + موازن + بوابة تسكّت الخلفية لما ما تتكلم */
+function processMic(s) {
+  const a = s.getAudioTracks()[0];
+  if (!settings.nr || !a) return s;
+  try {
+    const c = Sfx.context(); if (!c || c.state !== 'running') return s;
+    const src = c.createMediaStreamSource(new MediaStream([a]));
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7800;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -30; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+    const gate = c.createGain(), an = c.createAnalyser(); an.fftSize = 512;
+    const dst = c.createMediaStreamDestination();
+    src.connect(hp); hp.connect(lp); lp.connect(comp); comp.connect(gate); gate.connect(dst); comp.connect(an);
+    const buf = new Float32Array(an.fftSize); let open = 0;
+    const gt = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += v * v;
+      const rms = Math.sqrt(sum / buf.length), now = c.currentTime;
+      if (rms > 0.014) { open = 8; gate.gain.setTargetAtTime(1, now, 0.01); }
+      else if (--open <= 0) gate.gain.setTargetAtTime(0.12, now, 0.12);   // يخفف الخلفية بدل ما يقطعها
+    }, 30);
+    const out = new MediaStream([dst.stream.getAudioTracks()[0], ...s.getVideoTracks()]);
+    out._raw = [a];
+    out._stop = () => { clearInterval(gt); try { src.disconnect(); comp.disconnect(); gate.disconnect(); } catch { } };
+    return out;
+  } catch { return s; }
+}
+async function rawMedia(video) {
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     try {
@@ -1612,7 +1755,7 @@ async function startCall(num, video) {
   catch { Sfx.play('error'); UI.toast(nameOf(num) + ' غير متصل الحين'); logCall('noanswer'); cleanupCall(); return; }
   if (!cur) return;
   $('callState').textContent = 'يرن…'; Sfx.startLoop('back');
-  const s = await getMedia(video);
+  const s = await getMedia(video, true);
   if (!cur) { stopStream(s); return; }
   cur.stream = s; attachLocal();
   const call = peer.call(ID_PREFIX + num, cur.stream, { metadata: { name: me.name, video, id: cur.id } });
@@ -1661,7 +1804,7 @@ async function acceptCall() {
   $('incoming').classList.add('hidden');
   cur.state = 'connecting';
   showCallScreen(); $('callState').textContent = 'جاري الربط…';
-  const s = await getMedia(cur.video);
+  const s = await getMedia(cur.video, true);
   if (!cur) { stopStream(s); return; }
   cur.stream = s; attachLocal();
   cur.call.answer(cur.stream);
@@ -1690,17 +1833,83 @@ function wireCall(call) {
     $('callTimer').classList.remove('hidden');
     cur.tick = setInterval(() => { $('callTimer').textContent = fmtDur(Math.floor((Date.now() - cur.start) / 1000)); }, 1000);
     const pc = call.peerConnection;
-    if (pc) pc.addEventListener('iceconnectionstatechange', () => {
-      if (!cur || cur.call !== call) return;
-      const s = pc.iceConnectionState;
-      if (s === 'disconnected') { $('callState').textContent = 'الاتصال ضعيف…'; cur.dropT = setTimeout(() => cur && cur.call === call && endCall(true), 12000); }
-      else if (s === 'connected' || s === 'completed') { clearTimeout(cur.dropT); $('callState').textContent = 'متصل'; }
-      else if (s === 'failed') { UI.toast('انقطع الاتصال'); endCall(true); }
-    });
+    if (pc) {
+      pc.addEventListener('iceconnectionstatechange', () => watchIce(call, pc));
+      $('callQ').classList.remove('hidden');
+      cur.statsT = setInterval(() => callQuality(call, pc), 2000);
+    }
   });
   call.on('close', () => { if (cur && cur.call === call) endCall(false); });
   call.on('error', () => { if (cur && cur.call === call) { UI.toast('خطأ في المكالمة'); endCall(false); } });
 }
+
+// ---------- إعادة الاتصال التلقائية ----------
+// إذا انقطع النت ثواني، نحاول نرجع المكالمة (ICE restart) بدل ما نسكّرها
+function watchIce(call, pc) {
+  if (!cur || cur.call !== call) return;
+  const s = pc.iceConnectionState, el = $('call');
+  if (s === 'disconnected' || s === 'failed') {
+    if (!cur.reconnecting) {
+      cur.reconnecting = true; el.classList.add('reconnecting');
+      $('callState').textContent = 'نرجّع الاتصال…'; Sfx.play('toggle'); UI.haptic(20);
+      clearTimeout(cur.dropT);
+      cur.dropT = setTimeout(() => { if (cur && cur.call === call && cur.reconnecting) { UI.toast('ما قدرنا نرجّع الاتصال'); endCall(true); } }, 25000);
+    }
+    const restart = () => { if (cur && cur.call === call && cur.reconnecting && pc.restartIce) { try { pc.restartIce(); } catch { } } };
+    if (s === 'failed') restart(); else setTimeout(() => { if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') restart(); }, 2500);
+  } else if ((s === 'connected' || s === 'completed') && cur.reconnecting) {
+    cur.reconnecting = false; el.classList.remove('reconnecting'); clearTimeout(cur.dropT);
+    $('callState').textContent = 'متصل'; Sfx.play('connected'); UI.toast('رجع الاتصال ✓', 1500);
+  }
+}
+// ---------- جودة الاتصال (📶) والفيديو يتأقلم مع النت ----------
+let qPrev = null;
+async function callQuality(call, pc) {
+  if (!cur || cur.call !== call) return;
+  let rtt = 0, lost = 0, recv = 0;
+  try {
+    const st = await pc.getStats();
+    st.forEach(r => {
+      if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime;
+      if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost = r.packetsLost || 0; recv = r.packetsReceived || 0; }
+    });
+  } catch { return; }
+  const dl = qPrev ? lost - qPrev.lost : 0, dr = qPrev ? recv - qPrev.recv : 0; qPrev = { lost, recv };
+  const loss = dr + dl > 0 ? dl / (dr + dl) : 0;
+  const q = cur.reconnecting ? 0 : rtt < 0.3 && loss < 0.03 ? 3 : rtt < 0.7 && loss < 0.1 ? 2 : 1;
+  const b = $('callQ'); b.dataset.q = q; b.title = ['يرجّع الاتصال', 'ضعيف', 'متوسط', 'ممتاز'][q];
+  if (q === 1 && cur.lastQ !== 1) UI.toast('📶 النت ضعيف… نخفف جودة الفيديو', 2000);
+  cur.lastQ = q;
+  // نقلل جودة الفيديو اللي نرسله إذا النت ضعيف، عشان الصوت يبقى واضح
+  const vs = pc.getSenders().find(x => x.track && x.track.kind === 'video' && x.track !== (cur.stream && cur.stream._blank));
+  if (vs && vs.getParameters) {
+    try {
+      const p = vs.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      const target = q === 3 ? 900000 : q === 2 ? 380000 : 140000;
+      if (p.encodings[0].maxBitrate !== target) { p.encodings[0].maxBitrate = target; p.encodings[0].scaleResolutionDownBy = q === 3 ? 1 : q === 2 ? 1.5 : 2.5; await vs.setParameters(p); }
+    } catch { }
+  }
+}
+
+// ---------- تحويل مكالمة الصوت لفيديو ----------
+async function upgradeVideo() {
+  if (!cur || cur.group || cur.state !== 'connected' || cur.camOn) return;
+  const pc = cur.call && cur.call.peerConnection;
+  const sender = pc && pc.getSenders().find(x => x.track && x.track.kind === 'video');
+  if (!sender) return UI.toast('صاحبك عنده نسخة قديمة، خلّه يحدّث التطبيق');
+  let t;
+  try { t = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })).getVideoTracks()[0]; }
+  catch { return UI.toast('ما قدرنا نفتح الكاميرا'); }
+  if (!cur) { t.stop(); return; }
+  await sender.replaceTrack(t);
+  const old = cur.stream.getVideoTracks()[0]; if (old) { cur.stream.removeTrack(old); old.stop(); }
+  cur.stream.addTrack(t); cur.video = true; cur.camOn = true;
+  $('call').classList.add('video'); $('cCam').classList.remove('hidden'); $('cFlip').classList.remove('hidden'); $('cUp').classList.add('hidden');
+  attachLocal(); cur.spk = true; applySpeaker();
+  sendIfOpen(cur.num, { t: 'cam', on: true });
+  Sfx.play('connected'); UI.haptic(20);
+}
+$('cUp').onclick = upgradeVideo;
 
 function endCall(notifyPeer = true, status) {
   if (!cur) return;
@@ -1725,7 +1934,12 @@ function unlockMedia() {
   const v = $('remoteVideo'); v.muted = false;
   try { const p = v.play(); p && p.catch(() => { }); } catch { }
 }
-function stopStream(s) { s && s.getTracks().forEach(t => t.stop()); }
+function stopStream(s) {
+  if (!s) return;
+  s.getTracks().forEach(t => t.stop());
+  (s._raw || []).forEach(t => t.stop());
+  if (s._stop) s._stop();
+}
 function stopAlerts() {
   Sfx.stopLoop();
   if (cur) clearInterval(cur.vibT);
@@ -1735,7 +1949,8 @@ function stopAlerts() {
 function cleanupCall() {
   if (!cur) return;
   stopAlerts(); stopMeter();
-  clearTimeout(cur.ringT); clearTimeout(cur.dropT); clearInterval(cur.tick);
+  clearTimeout(cur.ringT); clearTimeout(cur.dropT); clearInterval(cur.tick); clearInterval(cur.statsT); clearInterval(cur.spkT);
+  qPrev = null; $('callQ').classList.add('hidden'); $('cUp').classList.add('hidden'); $('cUp').classList.remove('pulse-btn');
   stopStream(cur.stream);
   if (cur.peers) Object.values(cur.peers).forEach(p => { try { p.call.close(); } catch { } });
   cur = null;
@@ -1755,7 +1970,8 @@ function showCallScreen() {
   $('cCam').classList.toggle('hidden', !cur.video);
   $('cFlip').classList.toggle('hidden', !cur.video);
   $('cSpk').classList.toggle('hidden', !(native && native.setSpeaker));
-  cur.spk = !!cur.video || !!cur.group;  // الفيديو والجماعية على المكبّر، والصوت على سماعة الأذن (مثل أي تلفون)
+  $('cUp').classList.toggle('hidden', !!(cur.video || cur.group));
+  cur.spk =!!cur.video || !!cur.group;  // الفيديو والجماعية على المكبّر، والصوت على سماعة الأذن (مثل أي تلفون)
   native && native.keepAwake && native.keepAwake(true);
   applySpeaker();
 }
@@ -1857,6 +2073,14 @@ function wireGroupPeer(n, call) {
     else v.muted = false;
     v.play().catch(() => { });
     v.style.display = s.getVideoTracks().length ? '' : 'none';
+    // مين يتكلم الحين: نقيس صوت كل واحد ونلمّع مربعه
+    try {
+      const c = Sfx.context();
+      if (c && c.state === 'running' && s.getAudioTracks().length) {
+        const an = c.createAnalyser(); an.fftSize = 256; c.createMediaStreamSource(s).connect(an); cur.peers[n].an = an;
+      }
+    } catch { }
+    if (!cur.spkT) cur.spkT = setInterval(speakerTick, 150);
     if (!cur.start) {
       cur.start = Date.now(); clearTimeout(cur.ringT); Sfx.stopLoop(); Sfx.play('connected'); UI.haptic(30);
       $('callTimer').classList.remove('hidden'); applySpeaker();
@@ -1867,7 +2091,26 @@ function wireGroupPeer(n, call) {
   const gone = () => gcLeft(n, call);
   call.on('close', gone); call.on('error', gone);
   const pc = call.peerConnection;
-  if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') gone(); });
+  if (pc) pc.addEventListener('iceconnectionstatechange', () => {
+    if (pc.iceConnectionState !== 'failed') return;
+    const p = cur && cur.peers[n];
+    if (p && !p.restarted && pc.restartIce) {                      // نحاول نرجّعه مرة قبل ما نشيله
+      p.restarted = true; try { pc.restartIce(); } catch { }
+      setTimeout(() => { if (!['connected', 'completed'].includes(pc.iceConnectionState)) gone(); }, 12000);
+    } else gone();
+  });
+}
+const spkBuf = new Uint8Array(256);
+function speakerTick() {
+  if (!cur || !cur.group) return;
+  for (const [n, p] of Object.entries(cur.peers)) {
+    if (!p.an) continue;
+    p.an.getByteTimeDomainData(spkBuf);
+    let s = 0; for (const v of spkBuf) { const x = (v - 128) / 128; s += x * x; }
+    const lvl = Math.sqrt(s / spkBuf.length);
+    p.lvl = (p.lvl || 0) * 0.6 + lvl * 0.4;
+    const t = $('gcGrid').querySelector(`[data-n="${n}"]`); if (t) t.classList.toggle('talk', p.lvl > 0.02);
+  }
 }
 function gcLeft(n, call) {
   if (!cur || !cur.group || !cur.peers[n] || (call && cur.peers[n].call !== call)) return;
@@ -1933,6 +2176,7 @@ function toggleCam() {
   if (!cur || !cur.stream) return;
   const t = cur.stream.getVideoTracks()[0]; if (!t) return;
   t.enabled = !t.enabled; $('cCam').classList.toggle('off', !t.enabled);
+  if (!cur.group) sendIfOpen(cur.num, { t: 'cam', on: t.enabled });   // الطرف الثاني يشوف صورتك بدل شاشة سودا
   Sfx.play('toggle'); UI.haptic(12);
 }
 function toggleSpeaker() {

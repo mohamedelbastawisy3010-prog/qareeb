@@ -64,8 +64,8 @@
   <div class="search"><svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.6 10.8l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg><input id="search" placeholder="دوّر على صديق…"></div>
   <div id="storyRow" class="story-row"></div>
   <nav class="tabs">
-    <button data-tab="0" class="tab active">الدردشات <span id="unreadAll" class="pill hidden"></span></button>
-    <button data-tab="1" class="tab">المكالمات <span id="missedAll" class="pill red hidden"></span></button>
+    <button data-tab="0" class="tab active"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/><path class="ic2" d="M7 9h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z"/></svg>الدردشات <span id="unreadAll" class="pill hidden"></span></button>
+    <button data-tab="1" class="tab"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/><path class="ic2" d="M15 3a6 6 0 0 1 6 6h-1.8A4.2 4.2 0 0 0 15 4.8z"/></svg>المكالمات <span id="missedAll" class="pill red hidden"></span></button>
     <i id="tabInk" class="ink"></i>
   </nav>
   <div class="pager-wrap">
@@ -131,9 +131,11 @@
     <p id="callState" class="muted"></p>
   </div>
   <div id="callTimer" class="timer hidden">00:00</div>
+  <div id="callQ" class="callq hidden" data-q="3" title="جودة الاتصال"><i></i><i></i><i></i></div>
   <div class="controls">
     <button id="cMute" class="round glass rp" aria-label="كتم"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg></button>
     <button id="cCam" class="round glass rp" aria-label="الكاميرا"><svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v10c0 .6.4 1 1 1h12c.6 0 1-.4 1-1v-3.5l4 4v-11z"/></svg></button>
+    <button id="cUp" class="round glass rp hidden" aria-label="حوّل لفيديو"><svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v10c0 .6.4 1 1 1h12c.6 0 1-.4 1-1v-3.5l4 4v-11z"/><path d="M9 9h2v2h2v2h-2v2H9v-2H7v-2h2z" fill="#ff7a5c"/></svg></button>
     <button id="cSpk" class="round glass rp hidden" aria-label="مكبّر الصوت"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
     <button id="cFlip" class="round glass rp" aria-label="تبديل الكاميرا"><svg viewBox="0 0 24 24"><path d="M20 5h-3.2L15 3H9L7.2 5H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 13a5 5 0 0 1-4.9-4H5l3-3 3 3H9.1A3 3 0 0 0 15 13h2a5 5 0 0 1-5 5zm3-6l-3-3h1.9A3 3 0 0 0 9 11H7a5 5 0 0 1 9.9-1H19z"/></svg></button>
     <button id="cEnd" class="round red rp" aria-label="إنهاء"><svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></button>
@@ -160,6 +162,7 @@
 <script src="media.js"></script>
 <script src="sounds.js"></script>
 <script src="ui.js"></script>
+<script src="fx.js"></script>
 <script src="app.js"></script>
 <script src="stories.js"></script>
 <script src="lock.js"></script>

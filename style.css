@@ -511,6 +511,56 @@ svg{width:22px;height:22px;fill:currentColor}
 .in-extra{position:absolute;bottom:calc(26vh + env(safe-area-inset-bottom));left:0;right:0;text-align:center;z-index:2}
 .in-extra button{background:#ffffff22;border-radius:18px;padding:8px 18px;font-size:14px;color:#fff}
 
+/* ---------- أيقونات قريب بلونين ---------- */
+svg .ic2{fill:var(--coral)}
+.switch-row span,.seg-row>span{display:flex;align-items:center;gap:10px}
+.switch-row span svg,.seg-row>span svg{color:var(--teal);width:22px;height:22px;flex:none}
+.tab svg{width:17px;height:17px;vertical-align:-3px;margin-left:4px}
+
+/* ---------- جودة الاتصال وإعادة الاتصال ---------- */
+.callq{position:absolute;top:calc(22px + env(safe-area-inset-top));left:18px;z-index:7;display:flex;align-items:flex-end;gap:3px;height:16px;direction:ltr}
+.callq i{width:4px;border-radius:2px;background:#ffffff40;transition:background .3s}
+.callq i:nth-child(1){height:6px}.callq i:nth-child(2){height:11px}.callq i:nth-child(3){height:16px}
+.callq[data-q="3"] i{background:var(--green)}
+.callq[data-q="2"] i:nth-child(-n+2){background:#ffc14d}
+.callq[data-q="1"] i:nth-child(1){background:var(--red)}
+.callq[data-q="0"] i{animation:blink .8s infinite;background:#ffc14d}
+.call.reconnecting .level i{animation:breathe .9s ease-in-out infinite;filter:blur(2px) grayscale(.6)}
+.call.reconnecting #callState{color:#ffc14d;animation:blink 1.2s infinite}
+.pulse-btn{animation:pulseBtn 1.2s ease-in-out infinite}
+@keyframes pulseBtn{50%{box-shadow:0 0 0 10px #ff7a5c55;transform:scale(1.08)}}
+.gc-tile{transition:box-shadow .15s}
+.gc-tile.talk{box-shadow:inset 0 0 0 3px var(--green),0 0 18px #2fe0a466}
+
+/* ---------- حركات الفرح ---------- */
+#fxLayer{position:fixed;inset:0;pointer-events:none;z-index:75;overflow:hidden}
+.fx-p{position:absolute;will-change:transform,opacity;line-height:1}
+.fx-c{position:absolute;top:-20px;will-change:transform;border-radius:2px}
+
+/* ---------- الرسايل الصوتية ---------- */
+.voice .spd{font-size:11px;font-weight:800;background:#ffffff26;border-radius:10px;padding:2px 7px;flex:none}
+.voice .bars i{min-height:3px}
+
+/* ---------- سحب الدردشة: تثبيت / أرشفة ---------- */
+.item>*{transition:transform .3s var(--spring)}
+.item.swiping>*{transition:none;transform:translateX(var(--sx,0))}
+.item.swiping{background:var(--card)}
+.item.swiping::before{content:attr(data-lbl);position:absolute;top:4px;bottom:4px;display:flex;align-items:center;justify-content:center;
+  width:110px;border-radius:16px;font-size:13px;font-weight:800;color:#fff}
+.item.swiping[data-act=pin]::before{left:4px;background:var(--teal)}
+.item.swiping[data-act=arch]::before{right:4px;background:var(--coral)}
+.item.swiping[data-armed]::before{filter:brightness(1.15);transform:scale(1.04)}
+.pinned svg{width:15px;height:15px;color:var(--muted);transform:rotate(45deg)}
+.avatar.arch{background:var(--card2)!important;color:var(--teal)}
+.avatar.arch svg{width:24px;height:24px}
+.arch-row .side{font-size:16px}
+
+/* ---------- خلفيات الدردشة ---------- */
+.bgpick{display:flex;gap:7px}
+.bgpick button{width:34px;height:34px;border-radius:10px;background-color:var(--card2);background-size:22px;border:2px solid transparent;color:var(--muted);font-size:14px;transition:transform .2s var(--spring)}
+.bgpick button.on{border-color:var(--coral);transform:scale(1.1)}
+.msgs{background-size:auto,auto,auto}
+
 /* ---------- التحديثات ---------- */
 .upd-bar{display:flex;align-items:center;gap:10px;margin:2px 14px 8px;padding:11px 14px;border-radius:16px;text-align:right;
   background:linear-gradient(120deg,#ff8a5c33,#35d8d033);border:1px solid #ff8a5c66;animation:updIn .6s var(--spring) both}
