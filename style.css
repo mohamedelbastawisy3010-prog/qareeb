@@ -450,6 +450,67 @@ svg{width:22px;height:22px;fill:currentColor}
 .toast{z-index:70}
 .updating{z-index:72}
 
+/* ---------- الوضع الفاتح ---------- */
+[data-theme=light]{
+  --bg:#f7f5fc; --bg2:#ffffff; --card:#efebf8; --card2:#e7e1f5; --line:#ddd6ef;
+  --text:#1c1640; --muted:#6e6896; --green:#14b884; --teal:#0e9fb0;
+}
+[data-theme=light] body{color-scheme:light}
+[data-theme=light] .msg.them{color:var(--text)}
+[data-theme=light] .msg.them .t{color:var(--muted)}
+[data-theme=light] .msg.them .quote{border-right-color:var(--coral);background:#0000000a}
+[data-theme=light] .toast{background:#1c1640ee;color:#fff;border-color:transparent}
+[data-theme=light] .pad button{background:#0000000c}
+[data-theme=light] .field input,[data-theme=light] .phone-row input,[data-theme=light] .cc-btn{background:#fff}
+[data-theme=light] .aurora b{opacity:.18}
+[data-theme=light] .chatbar,[data-theme=light] .composer,[data-theme=light] .rec-bar,[data-theme=light] .reply-bar,[data-theme=light] .blocked-bar{background:#fff}
+[data-theme=light] .msgs{background:radial-gradient(circle at 80% 10%,#ff7a5c14,transparent 40%),radial-gradient(circle at 10% 90%,#35d8d014,transparent 40%)}
+[data-theme=light] .sheet{box-shadow:0 -10px 40px #1c164030}
+[data-theme=light] .backdrop{background:#1c164055}
+[data-theme=light] .avatar.grp::after{background:var(--bg2)}
+/* شاشات المكالمة والستوري تبقى داكنة في الوضعين */
+[data-theme=light] .call-bg,[data-theme=light] .story-view{--text:#f5f3ff;--muted:#a39ed1;color:#f5f3ff}
+
+/* ---------- حجم الخط ---------- */
+.msg{font-size:calc(15px * var(--fs,1))}
+.msg .t,.msg .quote{font-size:calc(11px * var(--fs,1))}
+.msg .quote{font-size:calc(13px * var(--fs,1))}
+.item b{font-size:calc(16px * var(--fs,1))}
+.item small{font-size:calc(13px * var(--fs,1))}
+.composer input{font-size:calc(16px * var(--fs,1))}
+.chat-title b{font-size:calc(16px * var(--fs,1))}
+.seg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;gap:2px}
+.seg button{padding:6px 10px;border-radius:9px;font-size:13px;color:var(--muted);transition:all .2s}
+.seg button.on{background:var(--brand);color:#fff;font-weight:700}
+
+/* ---------- الملفات والتحويل والروابط ---------- */
+.file{display:flex;align-items:center;gap:10px;min-width:210px;padding:4px 0;cursor:pointer}
+.file .ficon{position:relative;font-size:30px;flex:none}
+.file .ficon em{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font-size:8px;font-style:normal;font-weight:800;background:#0006;color:#fff;border-radius:4px;padding:0 3px}
+.file div{flex:1;min-width:0}
+.file b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.file small{opacity:.8;font-size:12px}
+.file .dl{width:34px;height:34px;border-radius:50%;background:#ffffff33;flex:none}
+.msg .fwd{display:block;font-size:12px;opacity:.75;font-style:italic;margin-bottom:2px}
+.msg a{color:inherit;text-decoration:underline;word-break:break-all}
+
+/* ---------- المكالمات الجماعية ---------- */
+.gc-grid{position:absolute;inset:0;display:none;grid-template-columns:1fr 1fr;gap:4px;padding:calc(60px + env(safe-area-inset-top)) 4px 150px;z-index:1}
+.call.gcall .gc-grid{display:grid}
+.call.gcall #callInfo,.call.gcall #remoteVideo{display:none!important}
+.gc-grid.n1{grid-template-columns:1fr}
+.gc-tile{position:relative;border-radius:18px;overflow:hidden;background:#1c1644;display:grid;place-items:center;min-height:0;animation:bubble .4s var(--spring)}
+.gc-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gc-tile .avatar{width:84px;height:84px;font-size:34px}
+.gc-tile b{position:absolute;bottom:8px;right:10px;font-size:13px;text-shadow:0 1px 4px #000;z-index:2}
+.gc-tile.wait{opacity:.55}
+.gc-tile.wait b::after{content:" · يرن…"}
+.gc-tile.talk{box-shadow:inset 0 0 0 3px var(--green)}
+.quick-replies{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.in-extra{position:absolute;bottom:calc(26vh + env(safe-area-inset-bottom));left:0;right:0;text-align:center;z-index:2}
+.in-extra button{background:#ffffff22;border-radius:18px;padding:8px 18px;font-size:14px;color:#fff}
+
 /* ---------- التحديثات ---------- */
 .upd-bar{display:flex;align-items:center;gap:10px;margin:2px 14px 8px;padding:11px 14px;border-radius:16px;text-align:right;
   background:linear-gradient(120deg,#ff8a5c33,#35d8d033);border:1px solid #ff8a5c66;animation:updIn .6s var(--spring) both}

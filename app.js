@@ -16,7 +16,7 @@ const ICE_SERVERS = [
 ];
 const RING_TIMEOUT = 45000;
 // نسخة هذا الكود — لازم تطابق qareeb/version.json (build.ps1 يتأكد)
-const APP_CODE = 4, VERSION = '2.1';
+const APP_CODE = 5, VERSION = '2.2';
 // موقع التطبيق: منه نعرف إذا فيه نسخة جديدة، ومنه ينزل ملف الأندرويد
 const SITE = 'https://mohamedelbastawisy3010-prog.github.io/qareeb/';
 const QS = new URLSearchParams(location.search);
@@ -34,7 +34,17 @@ let me = store.get('me', null);              // {name, num, cc, user, bio, photo
 let contacts = store.get('contacts', {});    // num -> {name, num, user, bio, photo, unread, last, lastTs, lastMine, lastSeen, blocked, muted}
 let calls = store.get('calls', []);
 let groups = store.get('groups', {});        // gid -> {id, name, members[], admin, names{}, unread, last, lastTs, lastMine, lastSt, left, muted}
-let settings = Object.assign({ sound: true, vibe: true, notify: false }, store.get('settings', {}));
+let settings = Object.assign({ sound: true, vibe: true, notify: false, theme: 'dark', fs: 1 }, store.get('settings', {}));
+// ---------- المظهر: داكن / فاتح / تلقائي (فاتح بالنهار وداكن بالليل) وحجم الخط ----------
+function applyTheme() {
+  const h = new Date().getHours();
+  const t = settings.theme === 'auto' ? (h >= 6 && h < 18 ? 'light' : 'dark') : settings.theme;
+  document.documentElement.dataset.theme = t;
+  document.documentElement.style.setProperty('--fs', settings.fs || 1);
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = t === 'light' ? '#f7f5fc' : '#0f0b26';
+  if (window.QareebNative && window.QareebNative.setTheme) window.QareebNative.setTheme(t === 'light');
+}
+applyTheme(); setInterval(applyTheme, 10 * 60000);
 let seenCalls = store.get('seenCalls', 0);
 Sfx.enabled = settings.sound; UI.vibe = settings.vibe;
 if (me && !me.cc) { const c = Countries.of(me.num); me.cc = c ? c.iso : 'OM'; store.set('me', me); }   // حسابات النسخة القديمة
@@ -81,7 +91,9 @@ function lastSeenText(n) {
   const l = dayLabel(c.lastSeen);
   return 'آخر ظهور ' + (l === 'اليوم' ? 'اليوم ' : l === 'أمس' ? 'أمس ' : l + ' ') + fmtTime(c.lastSeen);
 }
-const preview = m => m.kind === 'sys' ? m.text : m.deleted ? '🚫 رسالة محذوفة' : m.kind === 'voice' ? '🎤 رسالة صوتية' : m.kind === 'image' ? '📷 صورة' + (m.text ? ': ' + m.text : '') : m.text;
+const preview = m => m.kind === 'sys' ? m.text : m.deleted ? '🚫 رسالة محذوفة' : m.kind === 'voice' ? '🎤 رسالة صوتية' : m.kind === 'image' ? '📷 صورة' + (m.text ? ': ' + m.text : '') : m.kind === 'file' ? '📄 ' + (m.fname || 'ملف') : m.text;
+const fmtSize = b => b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+const TTLS = { 0: 'مطفية', 86400000: '24 ساعة', 604800000: '7 أيام' };
 
 const IC = {
   phone: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
@@ -192,6 +204,7 @@ function start() {
   setTimeout(showWhatsNew, 2200);
   setTimeout(() => checkUpdate(false), 3500);
   setTimeout(handleInviteLink, 1200);
+  setTimeout(sweepExpired, 2500);
 }
 
 // ================= التحديثات =================
@@ -470,6 +483,31 @@ function onData(num, d) {
     if (e && openChat !== cid && c && !c.muted) UI.toast(nameOf(num) + ' تفاعل ' + e);
     return;
   }
+  // المكالمات الجماعية
+  if (d.t === 'gcall') { if (gid && !groups[gid].left) onGroupRing(num, d); return; }
+  if (d.t === 'gjoin' || d.t === 'gin') { if (gid && cur && cur.group && cur.cid === d.cid) gcMeet(num, d.t === 'gjoin'); return; }
+  if (d.t === 'gbye') {
+    if (gid && cur && cur.group && cur.cid === d.cid) {
+      if (cur.state === 'ringing' && num === cur.inviter && !Object.keys(cur.peers).length) { logCall('missed'); cleanupCall(); }
+      else gcLeft(num);
+    }
+    return;
+  }
+  if (d.t === 'edit') {
+    const list = msgsOf(cid), m = list.find(x => x.id === d.id && x.from === num && !x.deleted); if (!m || typeof d.text !== 'string') return;
+    m.text = d.text.slice(0, 4000); m.edited = true;
+    saveMsgs(cid, list); if (list[list.length - 1] === m) refreshLast(cid); if (openChat === cid) renderMsgs(); renderLists();
+    return;
+  }
+  if (d.t === 'ttl') {
+    if (!(d.v in TTLS)) return;
+    const o = chatObj(cid); if (!o || (o.ttl || 0) === +d.v) return;
+    o.ttl = +d.v; saveChat(cid);
+    const who = gid ? memberName(groups[gid], num) : nameOf(num);
+    sysMsg(cid, o.ttl ? `⏱ ${who} فعّل الرسايل اللي تختفي (${TTLS[o.ttl]})` : `⏱ ${who} طفّى الرسايل اللي تختفي`);
+    renderLists();
+    return;
+  }
   if (d.t === 'del') {
     const list = msgsOf(cid), m = list.find(x => x.id === d.id && x.from === num); if (!m) return;
     Object.assign(m, { deleted: true, text: '', kind: 'text', reply: null }); if (m.media) Media.del(m.id).catch(() => { }); m.media = false;
@@ -488,7 +526,7 @@ const rank = st => ({ pending: 0, failed: 0, sent: 1, delivered: 2, read: 3 }[st
 
 // ================= الرسايل =================
 async function receiveMsg(num, d, gid) {
-  const kind = ['text', 'voice', 'image'].includes(d.kind) ? d.kind : 'text';
+  const kind = ['text', 'voice', 'image', 'file'].includes(d.kind) ? d.kind : 'text';
   const cid = gid || num;
   const ack = id => sendIfOpen(num, gid ? { t: 'gack', g: gid, id } : { t: 'ack', id });
   if (!gid) ensureContact(num, String(d.name || '').slice(0, 30) || null);
@@ -498,7 +536,11 @@ async function receiveMsg(num, d, gid) {
   const m = { id: String(d.id).slice(0, 40), from: num, ts: Date.now(), kind, text: String(d.text || '').slice(0, 4000) };
   if (kind === 'voice') m.dur = Math.min(600, +d.dur || 0);
   if (d.reply && d.reply.id) m.reply = { id: String(d.reply.id).slice(0, 40), from: String(d.reply.from || ''), p: String(d.reply.p || '').slice(0, 100) };
-  if ((kind === 'voice' || kind === 'image') && typeof d.media === 'string' && /^data:(audio|image)\//.test(d.media)) {
+  if (kind === 'file') { m.fname = String(d.fname || 'ملف').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80); m.fsize = Math.max(0, +d.fsize || 0); m.mime = String(d.mime || 'application/octet-stream').slice(0, 80); }
+  if (d.fwd) m.fwd = true;
+  if (+d.exp > Date.now() && +d.exp < Date.now() + 8 * 864e5) m.exp = +d.exp;
+  const okMedia = kind === 'file' ? /^data:[\w.+-]+\/[\w.+-]+(;[\w=.-]+)*;base64,/.test(d.media || '') || /^data:;base64,/.test(d.media || '') : /^data:(audio|image)\//.test(d.media || '');
+  if (kind !== 'text' && typeof d.media === 'string' && okMedia && d.media.length < 9e6) {
     try { await Media.put(m.id, d.media); m.media = true; } catch { m.text = '(ما قدرنا نحفظ الملف)'; }
   }
   addMsg(cid, m);
@@ -539,13 +581,14 @@ const hasPending = num => msgsOf(num).some(m => m.from === me.num && m.st === 'p
   || Object.values(groups).some(g => !g.left && g.members.includes(num) && msgsOf(g.id).some(m => m.from === me.num && (m.pend || []).includes(num)));
 
 /** ترسل رسالة (نص / صوت / صورة). إذا صاحبك مب متصل تنحفظ وتنرسل بعدين */
-async function sendMsg(kind, text, media, extra = {}) {
-  const num = openChat; if (!num) return;
+async function sendMsg(kind, text, media, extra = {}, target = openChat) {
+  const num = target; if (!num || !chatObj(num)) return;
   const grp = isGroup(num) ? groups[num] : null;
   if (grp && grp.left) return UI.toast('طلعت من هالمجموعة');
   if (!grp && contacts[num].blocked) return UI.toast('ألغِ الحظر أول');
   const m = Object.assign({ id: uid(), from: me.num, ts: Date.now(), kind, text: (text || '').trim(), st: 'pending' }, extra);
-  if (replyTo) { m.reply = { id: replyTo.id, from: replyTo.from, p: preview(replyTo).slice(0, 100) }; clearReply(); }
+  const ttl = chatObj(num).ttl; if (ttl) m.exp = m.ts + ttl;
+  if (replyTo && num === openChat && !extra.fwd) { m.reply = { id: replyTo.id, from: replyTo.from, p: preview(replyTo).slice(0, 100) }; clearReply(); }
   if (media) { await Media.put(m.id, media); m.media = true; }
   if (grp) m.pend = grp.members.filter(n => n !== me.num);
   addMsg(num, m); renderLists();
@@ -556,6 +599,9 @@ async function sendMsg(kind, text, media, extra = {}) {
 async function msgPayload(m) {
   const p = { t: 'msg', id: m.id, kind: m.kind, text: m.text, name: me.name, reply: m.reply || null };
   if (m.kind === 'voice') p.dur = m.dur;
+  if (m.kind === 'file') Object.assign(p, { fname: m.fname, fsize: m.fsize, mime: m.mime });
+  if (m.exp) p.exp = m.exp;
+  if (m.fwd) p.fwd = true;
   if (m.media) p.media = await Media.get(m.id);
   return p;
 }
@@ -604,6 +650,71 @@ function react(num, id, e) {
   setMsg(num, id, m => { m.react = Object.assign({}, m.react); if (e && m.react.me !== e) m.react.me = e; else delete m.react.me; e = m.react.me || ''; });
   if (isGroup(num)) broadcastGroup(num, { t: 'react', g: num, id, e }); else sendCtl(num, { t: 'react', id, e });
   Sfx.play('pop'); UI.haptic(15);
+}
+const toChat = (id, data) => isGroup(id) ? broadcastGroup(id, Object.assign({ g: id }, data)) : sendCtl(id, data);
+
+// ---------- تعديل رسالة ----------
+function editMsg(num, id, text) {
+  text = text.trim().slice(0, 4000); if (!text) return;
+  setMsg(num, id, m => { m.text = text; m.edited = true; });
+  toChat(num, { t: 'edit', id, text });
+  Sfx.play('send'); UI.toast('انعدلت ✓', 1200);
+}
+
+// ---------- الرسايل اللي تختفي ----------
+function setTtl(id, v, quiet) {
+  const o = chatObj(id); if (!o || !(v in TTLS)) return;
+  o.ttl = +v || 0; saveChat(id);
+  sysMsg(id, o.ttl ? `⏱ فعّلت الرسايل اللي تختفي (${TTLS[o.ttl]})` : '⏱ طفيت الرسايل اللي تختفي');
+  if (!quiet) toChat(id, { t: 'ttl', v: o.ttl });
+}
+function ttlSheet(id) {
+  const cur0 = (chatObj(id) || {}).ttl || 0;
+  const b = UI.openSheet(`<h3>⏱ الرسايل اللي تختفي</h3><p class="hint">الرسايل الجديدة تنمسح بروحها عند الكل بعد المدة اللي تختارها.</p>
+    <div class="menu">${Object.entries(TTLS).map(([v, l]) => `<button data-v="${v}">${+v === cur0 ? '✅' : '⚪'} ${l}</button>`).join('')}</div>`);
+  b.onclick = e => { const x = e.target.closest('[data-v]'); if (!x) return; UI.closeSheet(); if (+x.dataset.v !== cur0) setTtl(id, +x.dataset.v); };
+}
+function sweepExpired() {
+  const now = Date.now();
+  for (const id of [...Object.keys(contacts), ...Object.keys(groups)]) {
+    const list = msgsOf(id); if (!list.some(m => m.exp && m.exp < now)) continue;
+    const keep = list.filter(m => { if (m.exp && m.exp < now) { if (m.media) Media.del(m.id).catch(() => { }); return false; } return true; });
+    saveMsgs(id, keep); refreshLast(id); if (openChat === id) { rendered = keep.length; renderMsgs(); }
+  }
+  renderLists();
+}
+setInterval(sweepExpired, 60000);
+
+// ---------- تحويل رسالة ----------
+function forwardSheet(m) {
+  const targets = [...Object.values(groups).filter(g => !g.left).map(g => ({ id: g.id, name: '👥 ' + g.name })),
+    ...Object.values(contacts).filter(c => !c.blocked).map(c => ({ id: c.num, name: c.name, n: c.num }))].sort((a, b) => a.name.localeCompare(b.name));
+  const b = UI.openSheet(`<h3>↪️ تحويل الرسالة</h3><p class="hint">${esc(preview(m).slice(0, 80))}</p>
+    <div class="pick-list" id="fwdList">${targets.map(t => `<label class="pick"><input type="checkbox" value="${esc(t.id)}"><div class="avatar sm ${isGroup(t.id) ? 'grp' : ''}" data-av="${esc(t.name.replace('👥 ', ''))}" ${t.n ? `data-avn="${esc(t.n)}"` : ''}></div><span>${esc(t.name)}</span><i></i></label>`).join('')}</div>
+    <div class="row"><button class="btn primary" id="fwdGo">تحويل</button></div>`);
+  paintAll(b);
+  b.querySelector('#fwdGo').onclick = async () => {
+    const ids = [...b.querySelectorAll('#fwdList input:checked')].map(i => i.value);
+    if (!ids.length) return UI.toast('اختار وين تحوّلها');
+    UI.closeSheet();
+    const data = m.media ? await Media.get(m.id) : null;
+    for (const id of ids) await sendMsg(m.kind, m.text, data, { fwd: true, dur: m.dur, fname: m.fname, fsize: m.fsize, mime: m.mime }, id);
+    UI.toast(`انحوّلت لـ ${ids.length} ✓`);
+  };
+}
+
+// ---------- الملفات ----------
+async function pickAndSendFile() {
+  const f = await Media.pickFile('*/*'); if (!f) return;
+  if (f.size > 5 * 1048576) return UI.toast('الملف أكبر من 5 ميجا، اختار ملف أصغر');
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  await sendMsg('file', '', data, { fname: f.name.slice(0, 80), fsize: f.size, mime: f.type || 'application/octet-stream' });
+}
+async function saveReceivedFile(m) {
+  const data = await Media.get(m.id); if (!data) return UI.toast('الملف مب موجود');
+  if (native && native.saveData) { native.saveData(m.fname || 'file', m.mime || 'application/octet-stream', data); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await (await fetch(data)).blob()); a.download = m.fname || 'file';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
 }
 
 // ---------- القراءة و"يكتب الحين" ----------
@@ -674,11 +785,11 @@ function renderLists() {
       : `<div class="empty">${MARK}ما عندك أصدقاء للحين.<br>اضغط <b>＋</b> وأضف صاحبك برقمه أو باسم المستخدم.<br><br>رقمك: <b dir="ltr">${esc(Countries.pretty(me.num))}</b>${me.user ? `<br>اسم المستخدم: <b dir="ltr">@${esc(me.user)}</b>` : ''}</div>`;
 
   const lbl = { answered: '', missed: 'فائتة', declined: 'مرفوضة', noanswer: 'ما رد', busy: 'مشغول' };
-  const cl = calls.filter(c => match({ name: nameOf(c.num), num: c.num, user: contacts[c.num] && contacts[c.num].user }));
+  const cl = calls.filter(c => chatObj(c.num) && match({ name: chatName(c.num), num: c.num, user: contacts[c.num] && contacts[c.num].user }));
   $('callsList').innerHTML = cl.length ? cl.map((c, i) => `
     <div class="item ${anim ? 'enter' : ''}" style="--i:${i}" data-num="${esc(c.num)}">
-      <div class="av-wrap"><div class="avatar" data-av="${esc(nameOf(c.num))}" data-avn="${esc(c.num)}"></div><i class="online ${isOnline(c.num) ? 'on' : ''}"></i></div>
-      <div class="info"><b class="${c.status === 'missed' ? 'miss' : ''}">${esc(nameOf(c.num))}</b>
+      <div class="av-wrap"><div class="avatar ${isGroup(c.num) ? 'grp' : ''}" data-av="${esc(chatName(c.num))}" data-avn="${esc(c.num)}"></div><i class="online ${isOnline(c.num) ? 'on' : ''}"></i></div>
+      <div class="info"><b class="${c.status === 'missed' ? 'miss' : ''}">${esc(chatName(c.num))}</b>
         <small class="${c.status === 'missed' ? 'miss' : ''}">${c.dir === 'in' ? IC.inArrow : IC.outArrow} ${fmtShort(c.ts)}${lbl[c.status] ? ' · ' + lbl[c.status] : ''}${c.dur ? ' · ' + fmtDur(c.dur) : ''}</small></div>
       <div class="side"><button class="cb rp" data-call="${c.video ? 'video' : 'voice'}" aria-label="اتصال">${c.video ? IC.video : IC.phone}</button></div>
     </div>`).join('')
@@ -757,6 +868,7 @@ function contactAction(num, act) {
   else if (act === 'profile') openProfile(num);
   else if (act === 'rename') renameSheet(num);
   else if (act === 'mute') { c.muted = !c.muted; saveContacts(); renderLists(); UI.toast(c.muted ? 'انكتمت إشعاراته 🔕' : 'رجعت إشعاراته 🔔'); }
+  else if (act === 'ttl') ttlSheet(num);
   else if (act === 'block') confirmSheet(c.blocked ? 'تلغي حظر ' + nameOf(num) + '؟' : 'تحظر ' + nameOf(num) + '؟ ما بتوصلك رسايله ولا مكالماته', c.blocked ? 'إلغاء الحظر' : 'حظر', () => {
     c.blocked = !c.blocked; saveContacts(); renderLists(); if (openChat === num) chatHeaderStatus();
     UI.toast(c.blocked ? 'انحظر 🚫' : 'انلغى الحظر');
@@ -806,6 +918,7 @@ function openProfile(num) {
     <div class="menu">
       <button data-a="rename">${IC.edit} تغيير الاسم</button>
       <button data-a="mute">${IC.bell} ${c.muted ? 'إلغاء كتم الإشعارات' : 'كتم الإشعارات'}</button>
+      <button data-a="ttl">⏱ الرسايل اللي تختفي: ${TTLS[c.ttl || 0]}</button>
       <button data-a="block" class="danger">${IC.block} ${c.blocked ? 'إلغاء الحظر' : 'حظر'}</button>
       <button data-a="clear" class="danger">${IC.trash} مسح الدردشة</button>
     </div></div>`);
@@ -965,6 +1078,7 @@ function openGroupInfo(gid) {
     <div class="menu">
       ${admin ? `<button data-a="add">${IC.group} إضافة أعضاء</button><button data-a="rename">${IC.edit} تغيير اسم المجموعة</button>` : ''}
       <button data-a="mute">${IC.bell} ${g.muted ? 'إلغاء الكتم' : 'كتم الإشعارات'}</button>
+      ${g.left ? '' : `<button data-a="ttl">⏱ الرسايل اللي تختفي: ${TTLS[g.ttl || 0]}</button>`}
       <button data-a="clear" class="danger">${IC.trash} مسح الرسايل</button>
       ${g.left ? `<button data-a="delete" class="danger">${IC.trash} حذف المجموعة</button>` : `<button data-a="leave" class="danger">${IC.exit} الخروج من المجموعة</button>`}
     </div>`);
@@ -995,6 +1109,7 @@ function groupAction(gid, act) {
     };
   }
   else if (act === 'mute') { g.muted = !g.muted; saveGroups(); renderLists(); UI.toast(g.muted ? 'انكتمت المجموعة 🔕' : 'رجعت الإشعارات 🔔'); }
+  else if (act === 'ttl') ttlSheet(gid);
   else if (act === 'clear') confirmSheet('تمسح رسايل "' + g.name + '" عندك؟', 'مسح', () => {
     msgsOf(gid).forEach(m => m.media && Media.del(m.id).catch(() => { }));
     localStorage.removeItem(NS + 'msgs:' + gid); Object.assign(g, { last: '', unread: 0 }); saveGroups(); renderLists();
@@ -1027,7 +1142,7 @@ async function makeBackup() {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   UI.toast('انحفظت النسخة ✓ (' + Math.round(data.length / 1024) + ' KB)');
 }
-window.qareebSaved = ok => UI.toast(ok ? 'انحفظت النسخة الاحتياطية ✓' : 'ما انحفظت النسخة');
+window.qareebSaved = ok => UI.toast(ok ? 'انحفظ ✓' : 'ما انحفظ الملف');
 async function restoreBackup() {
   const f = await Media.pickFile('application/json,.json'); if (!f) return;
   let b;
@@ -1055,6 +1170,8 @@ $('btnSettings').onclick = () => {
     <div class="field"><input id="setBio" maxlength="120" placeholder=" " value="${esc(me.bio || '')}"><label>نبذة عنك (حالة)</label></div>
     <div class="switch-row"><span>🔔 الأصوات</span><button class="switch ${settings.sound ? 'on' : ''}" data-k="sound" aria-label="الأصوات"></button></div>
     <div class="switch-row"><span>📳 الاهتزاز</span><button class="switch ${settings.vibe ? 'on' : ''}" data-k="vibe" aria-label="الاهتزاز"></button></div>
+    <div class="seg-row"><span>🎨 المظهر</span><div class="seg" data-s="theme">${[['dark', 'داكن'], ['light', 'فاتح'], ['auto', 'تلقائي']].map(([v, l]) => `<button data-v="${v}" class="${settings.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="seg-row"><span>🔤 حجم الخط</span><div class="seg" data-s="fs">${[[0.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'أكبر']].map(([v, l]) => `<button data-v="${v}" class="${+settings.fs === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     ${!native && 'Notification' in window ? `<div class="switch-row"><span>💬 إشعارات الرسايل</span><button class="switch ${settings.notify && Notification.permission === 'granted' ? 'on' : ''}" data-k="notify" aria-label="الإشعارات"></button></div>` : ''}
     <div class="switch-row"><span>🔒 قفل التطبيق برمز</span><button class="switch ${Lock.enabled() ? 'on' : ''}" id="lockSw" aria-label="قفل التطبيق"></button></div>
     ${Lock.bioAvailable() ? `<div class="switch-row ${Lock.enabled() ? '' : 'hidden'}" id="bioRow"><span>👆 الفتح بالبصمة</span><button class="switch ${Lock.bioOn() ? 'on' : ''}" id="bioSw" aria-label="البصمة"></button></div>` : ''}
@@ -1067,6 +1184,12 @@ $('btnSettings').onclick = () => {
     </div>
     <div class="row"><button class="btn primary" id="setSave">حفظ</button></div>
     <div class="about">${MARK}<b>قريب</b><span>يقرّب البعيد · الإصدار ${VERSION}</span><span class="free">💚 كل الميزات مجانية</span></div>`);
+  b.querySelectorAll('.seg').forEach(sg => sg.onclick = e => {
+    const x = e.target.closest('[data-v]'); if (!x) return;
+    const k = sg.dataset.s; settings[k] = k === 'fs' ? +x.dataset.v : x.dataset.v; store.set('settings', settings);
+    sg.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x));
+    applyTheme(); Sfx.play('toggle'); UI.haptic(10);
+  });
   b.querySelector('#setBackup').onclick = () => { UI.closeSheet(); setTimeout(makeBackup, 250); };
   b.querySelector('#setRestore').onclick = () => { UI.closeSheet(); setTimeout(restoreBackup, 250); };
   b.querySelector('#lockSw').onclick = () => { UI.closeSheet(); setTimeout(() => Lock.toggle(), 250); };
@@ -1125,7 +1248,8 @@ function openChatWith(num) {
   openChat = num;
   o.unread = 0; saveChat(num); renderLists();
   const grp = isGroup(num);
-  $('chatVoice').classList.toggle('hidden', grp); $('chatVideo').classList.toggle('hidden', grp);
+  const noCall = !!(grp && o.left);
+  $('chatVoice').classList.toggle('hidden', noCall); $('chatVideo').classList.toggle('hidden', noCall);
   chatHeaderStatus(); clearReply();
   rendered = msgsOf(num).length; renderMsgs();
   const c = $('chat');
@@ -1193,10 +1317,18 @@ function msgBody(m) {
   let q = '';
   if (m.reply) q = `<span class="quote" data-goto="${esc(m.reply.id)}"><b>${m.reply.from === me.num ? 'أنت' : esc(isGroup(openChat) ? memberName(groups[openChat], m.reply.from) : nameOf(m.reply.from))}</b>${esc(m.reply.p)}</span>`;
   if (m.kind === 'image') return q + `<img class="photo" data-media="${esc(m.id)}" alt="صورة">` + (m.text ? esc(m.text) : '');
+  if (m.fwd) q = '<span class="fwd">↪️ محوّلة</span>' + q;
   if (m.kind === 'voice') return q + `<div class="voice" data-media="${esc(m.id)}"><button class="play" type="button" aria-label="تشغيل">${IC.play}</button>
       <div class="bars">${hashBars(m.id).map(h => `<i style="height:${Math.round(h)}%"></i>`).join('')}</div><small>${fmtSec(m.dur || 0)}</small></div>`;
-  return q + esc(m.text);
+  if (m.kind === 'file') {
+    const ext = ((m.fname || '').split('.').pop() || '').slice(0, 5).toUpperCase();
+    return q + `<div class="file" data-file="${esc(m.id)}"><span class="ficon">${FICON[ext] || '📄'}<em>${esc(ext)}</em></span><div><b>${esc(m.fname || 'ملف')}</b><small>${fmtSize(m.fsize || 0)}</small></div><button class="dl" type="button" aria-label="حفظ">⬇</button></div>`;
+  }
+  return q + linkify(esc(m.text));
 }
+const FICON = { PDF: '📕', DOC: '📘', DOCX: '📘', XLS: '📗', XLSX: '📗', PPT: '📙', PPTX: '📙', ZIP: '🗜', MP3: '🎵', MP4: '🎬', TXT: '📝' };
+// الروابط تصير قابلة للضغط
+const linkify = s => s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 function renderMsgs() {
   if (!openChat) return;
   const list = msgsOf(openChat), box = $('msgs');
@@ -1213,7 +1345,8 @@ function renderMsgs() {
     const tick = mine && !m.deleted ? `<span class="tick ${m.st === 'read' ? 'read' : ''}">${m.st === 'pending' ? '🕓' : m.st === 'read' || m.st === 'delivered' ? '✓✓' : '✓'}</span>` : '';
     const re = m.react ? [...new Set(Object.values(m.react).filter(Boolean))].join('') : '';
     const cls = ['msg', mine ? 'me' : 'them', i >= rendered ? 'new' : '', m.deleted ? 'deleted' : '', re ? 'has-react' : '', m.kind === 'image' && !m.text && !m.reply ? 'img-only' : ''].join(' ');
-    html += `<div class="${cls}" data-id="${esc(m.id)}">${sender}${msgBody(m)}<span class="t">${fmtTime(m.ts)} ${tick}</span>${re ? `<span class="reacts">${re}</span>` : ''}</div>`;
+    const meta = (m.exp ? '⏱ ' : '') + (m.edited && !m.deleted ? 'معدّلة · ' : '');
+    html += `<div class="${cls}" data-id="${esc(m.id)}">${sender}${msgBody(m)}<span class="t">${meta}${fmtTime(m.ts)} ${tick}</span>${re ? `<span class="reacts">${re}</span>` : ''}</div>`;
   });
   if (!list.length) html = `<div class="msg sys">👋 قل هلا لـ ${esc(chatName(openChat))}!<br>إذا ما كان متصل، رسالتك تنتظر وتوصله أول ما يفتح التطبيق.</div>`;
   box.innerHTML = html;
@@ -1259,6 +1392,10 @@ async function toggleVoice(el) {
 let lastTapMsg = { id: null, t: 0 };
 $('msgs').addEventListener('click', e => {
   const play = e.target.closest('.voice .play'); if (play) { toggleVoice(play.closest('.voice')); return; }
+  const link = e.target.closest('.msg a[href]');
+  if (link) { if (native && native.openUrl) { e.preventDefault(); native.openUrl(link.href); } return; }
+  const file = e.target.closest('.file[data-file]');
+  if (file) { const m = msgsOf(openChat).find(x => x.id === file.dataset.file); if (m) saveReceivedFile(m); return; }
   const q = e.target.closest('.quote'); if (q) { gotoMsg(q.dataset.goto); return; }
   const img = e.target.closest('img.photo'); if (img && img.src) { openViewer(img.src); return; }
   const el = e.target.closest('.msg[data-id]'); if (!el || el.classList.contains('deleted')) return;
@@ -1278,8 +1415,10 @@ UI.longPress($('msgs'), '.msg[data-id]', el => {
   const emojis = ['❤️', '😂', '😮', '😢', '🙏', '👍'];
   const b = UI.openSheet(`${m.deleted ? '' : `<div class="emoji-row">${emojis.map(x => `<button data-e="${x}" class="${my === x ? 'on' : ''}">${x}</button>`).join('')}</div>`}
     <div class="menu">
-      ${m.deleted ? '' : `<button data-a="reply">${IC.reply} رد</button>`}
+      ${m.deleted ? '' : `<button data-a="reply">${IC.reply} رد</button><button data-a="fwd">↪️ تحويل</button>`}
       ${m.kind === 'text' && !m.deleted ? `<button data-a="copy">${IC.copy} نسخ</button>` : ''}
+      ${mine && m.kind === 'text' && !m.deleted ? `<button data-a="edit">${IC.edit} تعديل</button>` : ''}
+      ${m.kind === 'file' && m.media ? `<button data-a="save">⬇ حفظ الملف</button>` : ''}
       <button data-a="delme" class="danger">${IC.trash} حذف عندي</button>
       ${mine && !m.deleted ? `<button data-a="delall" class="danger">${IC.trash} حذف عند الكل</button>` : ''}
     </div>`);
@@ -1287,6 +1426,9 @@ UI.longPress($('msgs'), '.msg[data-id]', el => {
     const em = e.target.closest('[data-e]'); if (em) { UI.closeSheet(); react(num, id, em.dataset.e); return; }
     const a = e.target.closest('[data-a]'); if (!a) return; UI.closeSheet();
     if (a.dataset.a === 'reply') setReply(m);
+    else if (a.dataset.a === 'fwd') setTimeout(() => forwardSheet(m), 230);
+    else if (a.dataset.a === 'edit') setEdit(m);
+    else if (a.dataset.a === 'save') saveReceivedFile(m);
     else if (a.dataset.a === 'copy') { try { await navigator.clipboard.writeText(m.text); UI.toast('انسخت ✓'); } catch { UI.toast('ما قدرنا ننسخ'); } }
     else if (a.dataset.a === 'delme') deleteMsg(num, id, false);
     else if (a.dataset.a === 'delall') deleteMsg(num, id, true);
@@ -1307,13 +1449,22 @@ UI.drag($('msgs'), {
 });
 let swipeEl = null;
 function setReply(m) {
+  if (editing) clearReply();
   replyTo = m;
   $('replyWho').textContent = m.from === me.num ? 'أنت' : isGroup(openChat) ? memberName(groups[openChat], m.from) : nameOf(m.from);
   $('replyText').textContent = preview(m);
   $('replyBar').classList.remove('hidden');
   $('msgInput').focus(); Sfx.play('tap');
 }
-function clearReply() { replyTo = null; $('replyBar').classList.add('hidden'); }
+let editing = null;
+function setEdit(m) {
+  clearReply(); editing = m;
+  $('replyWho').textContent = '✏️ تعديل الرسالة';
+  $('replyText').textContent = m.text;
+  $('replyBar').classList.remove('hidden');
+  $('msgInput').value = m.text; syncComposer(); $('msgInput').focus(); Sfx.play('tap');
+}
+function clearReply() { replyTo = null; if (editing) { editing = null; $('msgInput').value = ''; syncComposer(); } $('replyBar').classList.add('hidden'); }
 $('replyX').onclick = clearReply;
 $('unblockBtn').onclick = () => openChat && contactAction(openChat, 'block');
 $('chatInfo').onclick = () => openChat && (isGroup(openChat) ? openGroupInfo(openChat) : openProfile(openChat));
@@ -1332,12 +1483,24 @@ UI.drag($('viewer'), {
 // ---------- خانة الكتابة ----------
 const syncComposer = () => { const has = !!$('msgInput').value.trim(); $('sendBtn').classList.toggle('hidden', !has); $('micBtn').classList.toggle('hidden', has); };
 $('msgInput').addEventListener('input', () => { syncComposer(); if ($('msgInput').value) typingSignal(); });
-$('msgForm').onsubmit = e => { e.preventDefault(); const v = $('msgInput').value; if (!v.trim()) return; $('msgInput').value = ''; syncComposer(); sendMsg('text', v); $('msgInput').focus(); };
-$('attachBtn').onclick = async () => {
+$('msgForm').onsubmit = e => {
+  e.preventDefault(); const v = $('msgInput').value; if (!v.trim()) return;
+  if (editing) { const m = editing; editing = null; $('replyBar').classList.add('hidden'); $('msgInput').value = ''; syncComposer(); if (v.trim() !== m.text) editMsg(openChat, m.id, v); return; }
+  $('msgInput').value = ''; syncComposer(); sendMsg('text', v); $('msgInput').focus();
+};
+$('attachBtn').onclick = () => {
   if (!openChat) return;
-  const f = await Media.pickFile('image/*'); if (!f) return;
-  try { const img = await Media.compress(f); await sendMsg('image', '', img.data); }
-  catch { Sfx.play('error'); UI.toast('ما قدرنا نرسل الصورة'); }
+  const b = UI.openSheet(`<div class="menu"><button data-a="img">📷 صورة</button><button data-a="file">📄 ملف (لحد 5 ميجا)</button></div>`);
+  b.onclick = e => {
+    const a = e.target.closest('[data-a]'); if (!a) return; UI.closeSheet();
+    setTimeout(async () => {
+      try {
+        if (a.dataset.a === 'file') return await pickAndSendFile();
+        const f = await Media.pickFile('image/*'); if (!f) return;
+        const img = await Media.compress(f); await sendMsg('image', '', img.data);
+      } catch { Sfx.play('error'); UI.toast('ما قدرنا نرسله'); }
+    }, 230);
+  };
 };
 
 // ---------- الرسايل الصوتية: اضغط مطوّل وكلّم، اسحب يمين للإلغاء ----------
@@ -1438,7 +1601,8 @@ async function getMedia(video) {
 
 // ================= المكالمات =================
 async function startCall(num, video) {
-  if (cur || !num || isGroup(num)) return;
+  if (num && isGroup(num)) return startGroupCall(num, video);
+  if (cur || !num) return;
   if (contacts[num] && contacts[num].blocked) return UI.toast('ألغِ الحظر أول');
   if (!online) { Sfx.play('error'); return UI.toast('أنت غير متصل بالإنترنت'); }
   UI.haptic(15); unlockMedia();
@@ -1459,14 +1623,20 @@ async function startCall(num, video) {
 
 function onIncomingCall(call) {
   const num = call.peer.replace(ID_PREFIX, ''), md = call.metadata || {};
+  if (md.gcid) {                                   // عضو في مكالمة جماعية يربط معي
+    if (cur && cur.group && cur.cid === md.gcid && cur.state === 'in' && groups[cur.gid].members.includes(num)) { call.answer(cur.stream); wireGroupPeer(num, call); }
+    else setTimeout(() => call.close(), 300);
+    return;
+  }
   if (contacts[num] && contacts[num].blocked) { setTimeout(() => call.close(), 300); return; }
   if (cur) { sendCtl(num, { t: 'busy' }); setTimeout(() => call.close(), 500); addMissed(num, md); return; }
   ensureContact(num, String(md.name || '').slice(0, 30) || null);
   cur = { num, video: !!md.video, dir: 'in', state: 'ringing', call, id: md.id };
   UI.closeSheet(); closeViewer();
-  paintAvatar($('inAvatar'), nameOf(num), photoOf(num));
+  paintAvatar($('inAvatar'), nameOf(num), photoOf(num)); $('inAvatar').classList.remove('grp');
   $('inName').textContent = nameOf(num);
   $('inType').textContent = md.video ? '🎥 مكالمة فيديو…' : '📞 مكالمة صوتية…';
+  $('inMsg').parentElement.classList.remove('hidden');
   resetSwipe(); $('incoming').classList.remove('hidden');
   Sfx.startLoop('ring');
   notify('call', nameOf(num), md.video ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة');
@@ -1486,6 +1656,7 @@ function addMissed(num, md) {
 
 async function acceptCall() {
   if (!cur || cur.state !== 'ringing') return;
+  if (cur.group) return joinGroupCall();
   unlockMedia(); stopAlerts(); UI.haptic(20);
   $('incoming').classList.add('hidden');
   cur.state = 'connecting';
@@ -1498,6 +1669,7 @@ async function acceptCall() {
 }
 function declineCall() {
   if (!cur || cur.state !== 'ringing') return;
+  if (cur.group) { logCall('declined'); Sfx.play('end'); cleanupCall(); return; }
   const { num, call } = cur;
   sendCtl(num, { t: 'decline' }); logCall('declined');
   setTimeout(() => { try { call.close(); } catch { } }, 400);
@@ -1532,6 +1704,7 @@ function wireCall(call) {
 
 function endCall(notifyPeer = true, status) {
   if (!cur) return;
+  if (cur.group) return leaveGroupCall(status);
   const c = cur;
   if (notifyPeer) sendCtl(c.num, { t: 'end' });
   if (!status) status = c.state === 'connected' ? 'answered' : (c.dir === 'out' ? 'noanswer' : 'missed');
@@ -1564,7 +1737,9 @@ function cleanupCall() {
   stopAlerts(); stopMeter();
   clearTimeout(cur.ringT); clearTimeout(cur.dropT); clearInterval(cur.tick);
   stopStream(cur.stream);
+  if (cur.peers) Object.values(cur.peers).forEach(p => { try { p.call.close(); } catch { } });
   cur = null;
+  $('gcGrid').innerHTML = '';
   if (native) { native.keepAwake && native.keepAwake(false); native.proximity && native.proximity(false); }
   $('remoteVideo').srcObject = null; $('localVideo').srcObject = null;
   $('incoming').classList.add('hidden');
@@ -1574,13 +1749,13 @@ function cleanupCall() {
   for (const b of ['cMute', 'cCam', 'cSpk']) $(b).classList.remove('off');
 }
 function showCallScreen() {
-  $('call').className = 'screen call-bg call' + (cur.video ? ' video' : '') + ' calling';
-  paintAvatar($('callAvatar'), nameOf(cur.num), photoOf(cur.num));
-  $('callName').textContent = nameOf(cur.num);
+  $('call').className = 'screen call-bg call' + (cur.video ? ' video' : '') + (cur.group ? ' gcall' : ' calling');
+  paintAvatar($('callAvatar'), chatName(cur.num), photoOf(cur.num));
+  $('callName').textContent = chatName(cur.num);
   $('cCam').classList.toggle('hidden', !cur.video);
   $('cFlip').classList.toggle('hidden', !cur.video);
   $('cSpk').classList.toggle('hidden', !(native && native.setSpeaker));
-  cur.spk = !!cur.video;                 // الفيديو على المكبّر، والصوت على سماعة الأذن (مثل أي تلفون)
+  cur.spk = !!cur.video || !!cur.group;  // الفيديو والجماعية على المكبّر، والصوت على سماعة الأذن (مثل أي تلفون)
   native && native.keepAwake && native.keepAwake(true);
   applySpeaker();
 }
@@ -1595,6 +1770,133 @@ function attachLocal() {
   if (!cur || !cur.video) return;
   const v = $('localVideo'); v.srcObject = cur.stream; v.play().catch(() => { });
 }
+
+// ================= المكالمات الجماعية (لحد 4) =================
+// كل اثنين في المكالمة يتصلون ببعض مباشرة (شبكة). عشان ما يتصلون مرتين:
+// صاحب الرقم الأصغر هو اللي يبدأ الاتصال.
+const GC_MAX = 4;
+function gcTile(n, waiting) {
+  let t = $('gcGrid').querySelector(`[data-n="${n}"]`);
+  if (!t) {
+    t = document.createElement('div'); t.className = 'gc-tile'; t.dataset.n = n;
+    t.innerHTML = `<div class="avatar"></div><video autoplay playsinline></video><b></b>`;
+    $('gcGrid').appendChild(t);
+    const g = groups[cur.gid];
+    paintAvatar(t.querySelector('.avatar'), memberName(g, n), photoOf(n));
+    t.querySelector('b').textContent = memberName(g, n);
+  }
+  t.classList.toggle('wait', !!waiting);
+  $('gcGrid').className = 'gc-grid n' + Math.min(4, $('gcGrid').children.length);
+  return t;
+}
+function gcRemoveTile(n) { const t = $('gcGrid').querySelector(`[data-n="${n}"]`); if (t) t.remove(); $('gcGrid').className = 'gc-grid n' + Math.min(4, $('gcGrid').children.length); }
+
+async function startGroupCall(gid, video) {
+  const g = groups[gid]; if (cur || !g || g.left) return;
+  if (!online) { Sfx.play('error'); return UI.toast('أنت غير متصل بالإنترنت'); }
+  const others = g.members.filter(n => n !== me.num);
+  if (others.length + 1 > GC_MAX) UI.toast(`المكالمة الجماعية لحد ${GC_MAX} أشخاص، أول ${GC_MAX - 1} يردون يدخلون`, 3500);
+  UI.haptic(15); unlockMedia();
+  cur = { group: true, gid, num: gid, cid: uid(), video, dir: 'out', state: 'in', peers: {} };
+  showCallScreen(); $('callState').textContent = 'نتصل بالمجموعة…';
+  others.forEach(n => gcTile(n, true));
+  const s = await getMedia(video); if (!cur) { stopStream(s); return; }
+  cur.stream = s; attachLocal();
+  Sfx.startLoop('back');
+  others.forEach(n => sendCtl(n, { t: 'gcall', g: gid, cid: cur.cid, video }));
+  cur.ringT = setTimeout(() => {
+    if (!cur || !cur.group) return;
+    $('gcGrid').querySelectorAll('.gc-tile.wait').forEach(t => t.remove());
+    if (!Object.keys(cur.peers).length) { UI.toast('محد رد'); leaveGroupCall('noanswer'); }
+  }, RING_TIMEOUT);
+}
+function onGroupRing(num, d) {
+  const g = groups[d.g];
+  if (cur) { if (!(cur.group && cur.cid === d.cid)) { calls.unshift({ num: d.g, dir: 'in', video: !!d.video, status: 'missed', ts: Date.now(), dur: 0 }); store.set('calls', calls.slice(0, 200)); renderLists(); } return; }
+  if (g.muted) return;
+  cur = { group: true, gid: d.g, num: d.g, cid: String(d.cid).slice(0, 30), video: !!d.video, dir: 'in', state: 'ringing', peers: {}, inviter: num };
+  UI.closeSheet(); closeViewer();
+  paintAvatar($('inAvatar'), g.name); $('inAvatar').classList.add('grp');
+  $('inName').textContent = g.name;
+  $('inType').textContent = `${d.video ? '🎥' : '📞'} ${memberName(g, num)} يتصل في المجموعة…`;
+  $('inMsg').parentElement.classList.add('hidden');
+  resetSwipe(); $('incoming').classList.remove('hidden');
+  Sfx.startLoop('ring');
+  notify('call', g.name, memberName(g, num) + ' يتصل في المجموعة');
+  if (native && native.callAlert) native.callAlert(true);
+  cur.ringT = setTimeout(() => { if (cur && cur.state === 'ringing' && cur.cid === d.cid) { logCall('missed'); cleanupCall(); } }, RING_TIMEOUT + 5000);
+}
+async function joinGroupCall() {
+  unlockMedia(); stopAlerts(); UI.haptic(20); clearTimeout(cur.ringT);
+  $('incoming').classList.add('hidden');
+  cur.state = 'in';
+  showCallScreen(); $('callState').textContent = 'ندخل المكالمة…';
+  gcTile(cur.inviter, true);
+  const s = await getMedia(cur.video); if (!cur) { stopStream(s); return; }
+  cur.stream = s; attachLocal();
+  groups[cur.gid].members.forEach(n => n !== me.num && sendCtl(n, { t: 'gjoin', g: cur.gid, cid: cur.cid }));
+}
+/** وصلنا خبر إن فلان في المكالمة (دخل أو كان موجود) */
+function gcMeet(n, isJoin) {
+  if (!cur || !cur.group || cur.state !== 'in' || cur.peers[n]) return;
+  if (Object.keys(cur.peers).length + 1 >= GC_MAX) return;
+  if (isJoin) sendIfOpen(n, { t: 'gin', g: cur.gid, cid: cur.cid });
+  if (me.num < n && cur.stream) {
+    const call = peer.call(ID_PREFIX + n, cur.stream, { metadata: { gcid: cur.cid, name: me.name } });
+    if (call) wireGroupPeer(n, call);
+  } else gcTile(n, true);
+}
+function wireGroupPeer(n, call) {
+  cur.peers[n] = { call };
+  gcTile(n, true);
+  call.on('stream', s => {
+    if (!cur || !cur.peers[n] || cur.peers[n].call !== call) return;
+    const t = gcTile(n, false), v = t.querySelector('video');
+    v.srcObject = s;
+    if (isIOS) { v.muted = true; try { const c = Sfx.context(); c.createMediaStreamSource(s).connect(c.destination); } catch { } }
+    else v.muted = false;
+    v.play().catch(() => { });
+    v.style.display = s.getVideoTracks().length ? '' : 'none';
+    if (!cur.start) {
+      cur.start = Date.now(); clearTimeout(cur.ringT); Sfx.stopLoop(); Sfx.play('connected'); UI.haptic(30);
+      $('callTimer').classList.remove('hidden'); applySpeaker();
+      cur.tick = setInterval(() => { $('callTimer').textContent = fmtDur(Math.floor((Date.now() - cur.start) / 1000)); }, 1000);
+    } else Sfx.play('pop');
+    $('callState').textContent = '';
+  });
+  const gone = () => gcLeft(n, call);
+  call.on('close', gone); call.on('error', gone);
+  const pc = call.peerConnection;
+  if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') gone(); });
+}
+function gcLeft(n, call) {
+  if (!cur || !cur.group || !cur.peers[n] || (call && cur.peers[n].call !== call)) return;
+  // نشيله أول، لأن إغلاق الاتصال ينادي هذي الدالة مرة ثانية
+  const p = cur.peers[n]; delete cur.peers[n]; gcRemoveTile(n);
+  try { p.call.close(); } catch { }
+  if (!cur) return;
+  UI.toast(memberName(groups[cur.gid], n) + ' طلع من المكالمة', 1800);
+  if (!Object.keys(cur.peers).length && cur.start) { UI.toast('خلصت المكالمة'); leaveGroupCall(); }
+}
+function leaveGroupCall(status) {
+  if (!cur || !cur.group) return;
+  const g = groups[cur.gid];
+  if (g) g.members.forEach(n => n !== me.num && sendIfOpen(n, { t: 'gbye', g: cur.gid, cid: cur.cid }));
+  logCall(status || (cur.start ? 'answered' : cur.dir === 'out' ? 'noanswer' : 'missed'));
+  Sfx.play('end'); UI.haptic(20);
+  cleanupCall();
+}
+// ---------- رد سريع برسالة بدل ما ترد على المكالمة ----------
+$('inMsg').onclick = () => {
+  if (!cur || cur.group || cur.state !== 'ringing') return;
+  const num = cur.num;
+  const opts = ['مشغول الحين، أكلمك بعدين 🙏', 'في الطريق 🚗', 'بتصل فيك بعد شوي', 'في اجتماع، راسلني'];
+  const b = UI.openSheet(`<h3>💬 رد برسالة</h3><div class="quick-replies">${opts.map(o => `<button class="btn" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`);
+  b.onclick = e => {
+    const x = e.target.closest('[data-o]'); if (!x) return; UI.closeSheet();
+    declineCall(); sendMsg('text', x.dataset.o, null, {}, num); UI.toast('انرسل الرد ✓');
+  };
+};
 
 // ---------- مستوى الصوت حول الصورة ----------
 function startMeter(stream) {
@@ -1648,9 +1950,11 @@ async function flipCam() {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: cur.facing } });
     const nt = s.getVideoTracks()[0];
     cur.stream.removeTrack(old); cur.stream.addTrack(nt);
-    const pc = cur.call && cur.call.peerConnection;
-    const sender = pc && pc.getSenders().find(x => (x.track && x.track.kind === 'video') || x.track === old);
-    if (sender) await sender.replaceTrack(nt);
+    const pcs = cur.group ? Object.values(cur.peers).map(p => p.call.peerConnection) : [cur.call && cur.call.peerConnection];
+    for (const pc of pcs.filter(Boolean)) {
+      const sender = pc.getSenders().find(x => (x.track && x.track.kind === 'video') || x.track === old);
+      if (sender) await sender.replaceTrack(nt);
+    }
     $('localVideo').style.transform = cur.facing === 'user' ? 'scaleX(-1)' : 'none';
     attachLocal();
   } catch { UI.toast('ما قدرنا نبدّل الكاميرا'); }
@@ -1733,5 +2037,5 @@ window.qareebBack = () => {
 };
 // الإشعار انضغط في الأندرويد: نفتح الدردشة أو المكالمة
 window.qareebOpen = kind => { if (kind === 'call' && cur && cur.state === 'ringing') $('incoming').classList.remove('hidden'); };
-window.addEventListener('beforeunload', () => { if (cur) sendCtl(cur.num, { t: 'end' }); peer && peer.destroy(); alias && alias.destroy(); });
+window.addEventListener('beforeunload', () => { if (cur) { if (cur.group) leaveGroupCall(); else sendCtl(cur.num, { t: 'end' }); } peer && peer.destroy(); alias && alias.destroy(); });
 // boot() ينادى من index.html بعد ما تتحمل كل الملفات (الستوري والقفل)
